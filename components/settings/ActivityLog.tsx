@@ -67,6 +67,10 @@ function describe(entry: Entry) {
       return `refreshed the skills from GitHub (${Number(details.updated ?? 0)} changed)`;
     case "project.export":
       return "exported the project";
+    case "connector.connect":
+      return `connected ${target || "an AI app"} to this project`;
+    case "connector.disconnect":
+      return "disconnected an AI app from this project";
     default:
       return `${entry.action}${target ? ` ${target}` : ""}`;
   }

@@ -37,7 +37,9 @@ export type AuditAction =
   | "skill.remove"
   | "skill.toggle"
   | "skill.refresh"
-  | "project.export";
+  | "project.export"
+  | "connector.connect"
+  | "connector.disconnect";
 
 export async function audit(entry: {
   projectId: string;

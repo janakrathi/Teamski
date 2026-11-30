@@ -135,7 +135,20 @@ export async function updateSession(
     const rule = ruleFor(request.method, path);
 
     if (rule) {
-      const result = take(rule, user?.id ?? `ip:${ip}`);
+      // A connected AI app has no cookie, and Claude
+      // calls from a handful of shared addresses, so
+      // its budget is per token rather than per
+      // address. Only the last characters key the
+      // bucket; nothing is stored or logged.
+      const bearer =
+        rule.id === "connector"
+          ? request.headers.get("authorization")?.slice(-24)
+          : null;
+
+      const result = take(
+        rule,
+        user?.id ?? (bearer ? `tok:${bearer}` : `ip:${ip}`)
+      );
 
       if (!result.ok) {
         return tooMany(rule, result.retryAfterSeconds, true);
@@ -183,6 +196,11 @@ export async function updateSession(
     // signed out, straight from the root.
     (path.startsWith("/google") &&
       path.endsWith(".html")) ||
+
+    // AI apps (Claude's connector) read the OAuth
+    // metadata signed out, before anyone has
+    // connected.
+    path.startsWith("/.well-known/") ||
     path.startsWith("/api/");
 
   // The front door. A stranger at teamski.in sees

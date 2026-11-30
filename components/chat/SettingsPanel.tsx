@@ -24,6 +24,8 @@ import PlanSection from "@/components/settings/PlanSection";
 
 import McpSection from "@/components/settings/McpSection";
 
+import ConnectorSection from "@/components/settings/ConnectorSection";
+
 import { SELF_HOSTED } from "@/lib/plans";
 
 import type { ChatSettings } from "./useChat";
@@ -461,6 +463,8 @@ export default function SettingsPanel({
               projectId={projectId}
               onUpgrade={() => setTab("plan")}
             />
+
+            <ConnectorSection />
           </div>
         )}
 

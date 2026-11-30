@@ -161,6 +161,27 @@ export const RULES: Rule[] = [
     message: "We've already got your message. If you need to add something, wait a few minutes and try again.",
   },
 
+  // AI apps registering and signing in to the
+  // connector. Signed out, so counted per address.
+  {
+    id: "connector-auth",
+    methods: ["POST"],
+    path: /^\/api\/connector\/(register|token)$/,
+    limit: 30,
+    windowMs: MINUTE,
+    message: "Too many sign-in attempts from this app. Wait a minute and try again.",
+  },
+
+  // Tool calls from a connected AI. A busy agent
+  // can make many in a row, but not hundreds.
+  {
+    id: "connector",
+    path: /^\/api\/connector\/mcp$/,
+    limit: 120,
+    windowMs: MINUTE,
+    message: "Too many requests from your connected AI app. Wait a moment and try again.",
+  },
+
   // Everything else in the API. Generous, because
   // the app polls for unread counts and activity.
   {
