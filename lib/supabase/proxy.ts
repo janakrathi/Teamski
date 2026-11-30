@@ -201,6 +201,20 @@ export async function updateSession(
     // metadata signed out, before anyone has
     // connected.
     path.startsWith("/.well-known/") ||
+
+    // The default sign-in addresses older MCP
+    // clients fall back to (see app/register,
+    // app/token, app/authorize).
+    path === "/register" ||
+    path === "/token" ||
+    path === "/authorize" ||
+
+    // Apache's own error pages are fetched from the
+    // app. Sending them to /login turned every "not
+    // found" into a login page with a 200, which
+    // stopped AI apps falling back to the addresses
+    // that do work.
+    path.startsWith("/error/") ||
     path.startsWith("/api/");
 
   // The front door. A stranger at teamski.in sees
