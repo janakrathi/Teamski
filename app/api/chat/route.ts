@@ -1,5 +1,7 @@
 import { canReadImages } from "@/lib/ai/router";
 
+import { framedReading, readImages } from "@/lib/ai/vision";
+
 import {
   isLocal,
   ROTATE_MODEL,
@@ -512,49 +514,27 @@ export async function POST(request: Request) {
   const chosenModel =
     channelModel || personalModel || DEFAULT_MODEL;
 
-  // A turn with images has to be answered by a model
-  // that can see them. The machine's models can't, so
-  // when the chosen one can't either, Groq's Qwen reads
-  // them - on the person's own Groq key, if they have
-  // one. Without one the chosen model answers as usual.
-  const needsVision =
+  // A turn with images, on a model that cannot see them:
+  // another model reads the pictures first and the chosen
+  // one answers from what it wrote (lib/ai/vision.ts). The
+  // reading happens once the reply stream is open, so the
+  // chat can say "Reading the image" meanwhile. A model
+  // that can see - Claude, GPT, Gemini, or a local vision
+  // model - gets the pictures itself.
+  const cannotSee =
     attachmentImages.length > 0 &&
-    !canReadImages(chosenModel);
+    !canReadImages(chosenModel) &&
+    !(isLocal(chosenModel) && (await localTraits(chosenModel)).vision);
 
-  const ownGroq = needsVision
+  const ownGroq = cannotSee
     ? (await credentialsFor(db, user.id)).some(
         (entry) => entry.service === "groq"
       )
     : false;
 
-  const model = ownGroq ? GROQ_VISION_MODEL : chosenModel;
+  const model = chosenModel;
 
   const answersLocally = isLocal(model);
-
-  // The machine's own model, with no Groq key to hand the
-  // picture to: unless that model can read images (Ollama
-  // says so), the picture is not sent - sending it failed
-  // the whole turn - and the model is told it was there,
-  // so it says it cannot see it and how to fix that,
-  // instead of answering as if nothing was attached.
-  if (
-    attachmentImages.length > 0 &&
-    answersLocally &&
-    !(await localTraits(model)).vision
-  ) {
-    const count = attachmentImages.length;
-
-    attachmentImages = [];
-
-    attachmentContext = [
-      attachmentContext,
-      `The user attached ${count === 1 ? "an image" : `${count} images`} to this message, but the model answering runs on Teamski's own server and cannot see images. ` +
-        "Do not guess what is in it. Say in one short sentence that you can't read images on this model, and that adding a free Groq API key in Settings → AI lets Teamski read pictures. " +
-        "Then help with whatever the message asks that does not need the image, or ask them to type out what is in it (for an equation, the equation itself).",
-    ]
-      .filter(Boolean)
-      .join("\n\n");
-  }
 
   // Groq and Cerebras are the shared free providers.
   // The fallback chain spans both, and Groq's per-
@@ -594,10 +574,11 @@ export async function POST(request: Request) {
 
   const contextLimits =
     onSharedFree
-      ? needsVision
-        ? // Each image is ~2048 tokens, up to three,
-          // so the text context is squeezed hard to
-          // keep the whole request under 8K.
+      ? cannotSee
+        ? // The pictures, or the reading that stands in
+          // for them (up to ~1.5K tokens), so the text
+          // context is squeezed hard to keep the whole
+          // request under 8K.
           {
             historyTokens: 500,
             maxFacts: 2,
@@ -810,9 +791,65 @@ export async function POST(request: Request) {
       });
 
 
+      // A model that cannot see: one that can reads the
+      // pictures first, and what it wrote goes on the
+      // latest user turn as text, in place of them.
+      if (cannotSee) {
+        send({
+          type: "status",
+          text:
+            attachmentImages.length === 1
+              ? "Reading the image"
+              : `Reading ${attachmentImages.length} images`,
+        });
+
+        const reading = await readImages({
+          db,
+          userId: user.id,
+          projectId,
+          admin: adminClient(),
+          images: attachmentImages,
+          question: latestUserMessage,
+          ownGroq,
+          signal: request.signal,
+        });
+
+        const count = attachmentImages.length;
+
+        // Nothing could read them. The machine's own model
+        // would fail on a picture, so it is told one was
+        // there instead; a hosted model gets the pictures
+        // as before, in case it can see after all.
+        const note = reading
+          ? framedReading(reading, count)
+          : answersLocally
+            ? `The user attached ${count === 1 ? "an image" : `${count} images`} to this message, but nothing available can read images right now. ` +
+              "Do not guess what is in it. Say in one short sentence that you can't read images here, and that adding a free Groq API key in Settings → AI (or a vision model on the server) lets Teamski read pictures. " +
+              "Then help with whatever the message asks that does not need the image, or ask them to type out what is in it (for an equation, the equation itself)."
+            : null;
+
+        if (reading) {
+          console.log(`[vision] ${reading.reader} read ${count} image(s), ${reading.text.length} chars`);
+        }
+
+        if (note) {
+          attachmentImages = [];
+
+          for (let i = context.messages.length - 1; i >= 0; i--) {
+            if (context.messages[i].role === "user") {
+              context.messages[i] = {
+                ...context.messages[i],
+                content: [note, "", context.messages[i].content].join("\n"),
+              };
+              break;
+            }
+          }
+        }
+      }
+
       // Hang the images on the latest user turn, so
-      // the vision model sees them alongside the
-      // question they were sent with.
+      // the model sees them alongside the question
+      // they were sent with.
       if (attachmentImages.length > 0) {
         for (
           let i = context.messages.length - 1;
