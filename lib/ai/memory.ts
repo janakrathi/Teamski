@@ -835,6 +835,7 @@ export function buildSystemPrompt(options: {
       "How to answer:",
       "- Reply directly to the user's latest message.",
       "- Use Markdown: headings, lists, tables and fenced code blocks with a language tag.",
+      "- Write all maths in LaTeX so it renders: $...$ inside a sentence, and $$...$$ on lines of its own for equations and steps. Never put maths in code blocks or write it as plain text like x^2 or sqrt(x). For a worked solution, number the steps and give each step's equation its own $$ block.",
       "- For a line break, start a new line or leave a blank line. Never write HTML tags like <br>.",
       "- Never show your reasoning, planning or internal analysis. Give the answer itself.",
       '- Do not announce what you are about to do ("I will divide...", "Let me...") or explain how you worked it out. Start with the result.',

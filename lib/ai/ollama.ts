@@ -367,6 +367,12 @@ export function localTraits(model: string): Promise<LocalTraits> {
 }
 
 
+export const IMAGE_UNSEEN =
+  "The user attached an image to this message, but you cannot see images and nothing has read it for you. " +
+  "Do not guess what is in it. Say in one short sentence that you can't read images here, and that adding a free Groq API key in Settings → AI lets Teamski read pictures. " +
+  "Then help with whatever the message asks that does not need the image, or ask them to type out what is in it (for an equation, the equation itself).";
+
+
 // Ollama takes images as bare base64; the app keeps
 // them as data URLs ("data:image/png;base64,...").
 // Sent as they were, Ollama refused the whole turn:
@@ -429,9 +435,22 @@ async function* streamChatInner(options: {
                 ? { ...rest, content: plainSystem(message.content) }
                 : rest;
 
-            return vision && images && images.length > 0
-              ? { ...sent, images: images.map(bareBase64) }
-              : sent;
+            if (!images || images.length === 0) {
+              return sent;
+            }
+
+            if (vision) {
+              return { ...sent, images: images.map(bareBase64) };
+            }
+
+            // A picture reached a model that cannot see it -
+            // usually a hosted model with no key, falling
+            // back to this one. Say so, rather than letting
+            // it answer as though nothing was attached.
+            return {
+              ...sent,
+              content: [IMAGE_UNSEEN, "", sent.content].join("\n"),
+            };
           }),
           tools: options.tools,
 

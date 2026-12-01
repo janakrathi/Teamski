@@ -3,6 +3,11 @@
 import { memo, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import remarkMath from "remark-math";
+import rehypeKatex from "rehype-katex";
+import "katex/dist/katex.min.css";
+
+import { normalizeMath } from "@/lib/ui/math";
 
 
 // ==========================================
@@ -142,7 +147,13 @@ function MarkdownBody({
   return (
     <div className="text-[14px] leading-[1.65] text-[var(--text)]">
       <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
+        remarkPlugins={[remarkGfm, remarkMath]}
+
+        // Maths in $...$ and $$...$$ is drawn with
+        // KaTeX. A formula it cannot parse is shown
+        // as written, in red, rather than breaking
+        // the message.
+        rehypePlugins={[[rehypeKatex, { throwOnError: false, strict: false }]]}
         components={{
           p: ({ children }) => (
             <p className="my-2 first:mt-0 last:mb-0">
@@ -278,7 +289,7 @@ function MarkdownBody({
           pre: ({ children }) => <>{children}</>,
         }}
       >
-        {normalizeBreaks(content)}
+        {normalizeMath(normalizeBreaks(content))}
       </ReactMarkdown>
     </div>
   );

@@ -742,3 +742,19 @@ html[data-intro="play"] .t-text-reveal {
     transform: none;
   }
 }
+
+
+/* Maths in replies (KaTeX). A long equation scrolls
+   inside the message instead of pushing the chat
+   sideways on a phone. */
+
+.katex-display {
+  margin: 0.75em 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.15em 0;
+}
+
+.katex {
+  font-size: 1.08em;
+}
