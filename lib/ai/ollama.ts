@@ -285,6 +285,103 @@ export async function getOllamaStatus(): Promise<OllamaStatus> {
 
 
 // ==========================================
+// WHAT A LOCAL MODEL CAN DO
+// ==========================================
+//
+// Two things vary between models on the machine and
+// matter here, and Ollama says both in /api/show:
+//
+//   - Whether thinking can be turned off. qwen3:1.7b
+//     can ("/no_think" in its template). qwen3:4b (the
+//     2507 build) cannot: told not to think, it writes
+//     its reasoning straight into the reply, untagged,
+//     then "</think>", then the answer. So for a model
+//     like that, thinking is asked for, and Ollama
+//     hands the reasoning back separately where it is
+//     not shown.
+//
+//   - Whether it can read images ("vision"). Sending a
+//     picture to one that cannot fails the whole turn.
+//
+// Asked once per model and remembered; a failed ask is
+// not remembered, so it is tried again next time.
+//
+
+export type LocalTraits = {
+  alwaysThinks: boolean;
+  vision: boolean;
+};
+
+const traits = new Map<string, Promise<LocalTraits>>();
+
+
+export function traitsFromShow(show: {
+  capabilities?: string[];
+  template?: string;
+}): LocalTraits {
+  const capabilities = show.capabilities ?? [];
+  const template = show.template ?? "";
+
+  const thinks = capabilities.includes("thinking");
+
+  // A template that can switch thinking off mentions
+  // the off case: "not $.Think", or Qwen's /no_think.
+  const canStop = /not \$\.Think|no_think/.test(template);
+
+  return {
+    alwaysThinks: thinks && !canStop,
+    vision: capabilities.includes("vision"),
+  };
+}
+
+
+export function localTraits(model: string): Promise<LocalTraits> {
+  const known = traits.get(model);
+
+  if (known) {
+    return known;
+  }
+
+  const asking = fetch(`${OLLAMA_HOST}/api/show`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ model }),
+    signal: AbortSignal.timeout(4000),
+  })
+    .then(async (response) => {
+      if (!response.ok) {
+        throw new Error(`Ollama returned ${response.status}.`);
+      }
+
+      return traitsFromShow(await response.json());
+    })
+    .catch(() => {
+      traits.delete(model);
+
+      return { alwaysThinks: false, vision: false };
+    });
+
+  traits.set(model, asking);
+
+  return asking;
+}
+
+
+// Ollama takes images as bare base64; the app keeps
+// them as data URLs ("data:image/png;base64,...").
+// Sent as they were, Ollama refused the whole turn:
+// "illegal base64 data at input byte 4" - the colon.
+
+export function bareBase64(image: string) {
+  const comma = image.indexOf(",");
+
+  return image.startsWith("data:") && comma !== -1
+    ? image.slice(comma + 1)
+    : image;
+}
+
+
+// ==========================================
 // STREAMING CHAT
 // ==========================================
 //
@@ -304,6 +401,10 @@ async function* streamChatInner(options: {
 
   let response: Response;
 
+  const model = options.model || DEFAULT_MODEL;
+
+  const { alwaysThinks, vision } = await localTraits(model);
+
   try {
     response = await fetch(
       `${OLLAMA_HOST}/api/chat`,
@@ -315,15 +416,23 @@ async function* streamChatInner(options: {
         },
 
         body: JSON.stringify({
-          model: options.model || DEFAULT_MODEL,
+          model,
           // The marker that sets off the per-turn part of
           // the system prompt is for providers that cache;
-          // here it is just a blank line.
-          messages: options.messages.map((message) =>
-            message.role === "system"
-              ? { ...message, content: plainSystem(message.content) }
-              : message
-          ),
+          // here it is just a blank line. Images go as bare
+          // base64, and only to a model that can see them.
+          messages: options.messages.map((message) => {
+            const { images, ...rest } = message;
+
+            const sent =
+              message.role === "system"
+                ? { ...rest, content: plainSystem(message.content) }
+                : rest;
+
+            return vision && images && images.length > 0
+              ? { ...sent, images: images.map(bareBase64) }
+              : sent;
+          }),
           tools: options.tools,
 
           // Thinking is off unless asked for. It
@@ -335,8 +444,14 @@ async function* streamChatInner(options: {
           // hidden reasoning was the biggest wait
           // of all: 170-450 tokens, 7-19 seconds
           // of blank screen before the first word.
+          //
+          // A model that cannot stop thinking (see
+          // localTraits) is asked to, so its reasoning
+          // comes back apart from the answer rather than
+          // as the answer. It is shown only when the
+          // caller asked for thinking.
 
-          think: options.think ?? false,
+          think: Boolean(options.think) || alwaysThinks,
 
           stream: true,
 
@@ -556,6 +671,18 @@ async function completeJsonInner<T>(options: {
 export function stripThinking(content: string) {
   if (!content) {
     return "";
+  }
+
+  // A closing tag with no opening one: the template
+  // opened the think block in the prompt, so the reply
+  // starts mid-reasoning (qwen3:4b, 2507). Everything up
+  // to that tag was reasoning - it is tagged, not a
+  // guess - and the answer is what follows.
+  const close = content.search(/<\/think>/i);
+  const open = content.search(/<think>/i);
+
+  if (close !== -1 && (open === -1 || open > close)) {
+    content = content.slice(close + "</think>".length);
   }
 
   return content

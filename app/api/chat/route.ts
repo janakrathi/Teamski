@@ -22,6 +22,7 @@ import {
   DEFAULT_MODEL,
   OllamaUnreachableError,
   localBusy,
+  localTraits,
   stripThinking,
   type OllamaMessage,
   type ToolCall,
@@ -529,6 +530,31 @@ export async function POST(request: Request) {
   const model = ownGroq ? GROQ_VISION_MODEL : chosenModel;
 
   const answersLocally = isLocal(model);
+
+  // The machine's own model, with no Groq key to hand the
+  // picture to: unless that model can read images (Ollama
+  // says so), the picture is not sent - sending it failed
+  // the whole turn - and the model is told it was there,
+  // so it says it cannot see it and how to fix that,
+  // instead of answering as if nothing was attached.
+  if (
+    attachmentImages.length > 0 &&
+    answersLocally &&
+    !(await localTraits(model)).vision
+  ) {
+    const count = attachmentImages.length;
+
+    attachmentImages = [];
+
+    attachmentContext = [
+      attachmentContext,
+      `The user attached ${count === 1 ? "an image" : `${count} images`} to this message, but the model answering runs on Teamski's own server and cannot see images. ` +
+        "Do not guess what is in it. Say in one short sentence that you can't read images on this model, and that adding a free Groq API key in Settings → AI lets Teamski read pictures. " +
+        "Then help with whatever the message asks that does not need the image, or ask them to type out what is in it (for an equation, the equation itself).",
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+  }
 
   // Groq and Cerebras are the shared free providers.
   // The fallback chain spans both, and Groq's per-
