@@ -1,4 +1,5 @@
 import { app, safeStorage } from "electron";
+import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
@@ -21,6 +22,9 @@ type Stored = {
   settings: Settings;
   // Who is signed in to Teamski, as last seen.
   account?: Account | null;
+  // A random id for this computer, so teamski.in knows
+  // it as one computer (shared sessions).
+  deviceKey?: string;
   // provider -> encrypted key, base64
   keys: Partial<Record<ProviderId, string>>;
   // provider -> address, for the editable ones
@@ -69,6 +73,7 @@ function load(): Stored {
       keys: parsed.keys ?? {},
       baseUrls: parsed.baseUrls ?? {},
       account: parsed.account ?? null,
+      deviceKey: parsed.deviceKey,
     };
   } catch {
     stored = { settings: { ...DEFAULTS }, keys: {}, baseUrls: {} };
@@ -89,6 +94,17 @@ export function getAccount(): Account | null {
 export function setAccount(account: Account | null) {
   load().account = account;
   persist();
+}
+
+export function deviceKey(): string {
+  const current = load();
+
+  if (!current.deviceKey) {
+    current.deviceKey = randomBytes(24).toString("base64url");
+    persist();
+  }
+
+  return current.deviceKey;
 }
 
 export function getSettings(): Settings {
@@ -241,8 +257,16 @@ export function listSessions(): SessionSummary[] {
 
     try {
       const data = JSON.parse(readFileSync(path.join(sessionsDir(), name), "utf8")) as SessionData;
-      if (!data.messages?.length) continue;
-      summaries.push({ id: data.id, title: data.title, folder: data.folder, updatedAt: data.updatedAt });
+      // An empty session isn't worth listing, unless it
+      // is shared: teammates may be about to use it.
+      if (!data.messages?.length && !data.shared) continue;
+      summaries.push({
+        id: data.id,
+        title: data.title,
+        folder: data.folder,
+        updatedAt: data.updatedAt,
+        ...(data.shared ? { sharedWith: data.shared.projectName } : {}),
+      });
     } catch {
       // A damaged file - skip it.
     }

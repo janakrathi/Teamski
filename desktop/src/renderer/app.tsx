@@ -22,6 +22,7 @@ import {
   ToolRow,
 } from "./parts.tsx";
 import { Settings } from "./settings.tsx";
+import { Requests, ShareControl, ShareDialog } from "./share.tsx";
 
 // ==========================================
 // THE CODE WINDOW
@@ -168,7 +169,10 @@ function Home({
                 <div key={session.id} className="row" role="button" tabIndex={0} onClick={() => onSession(session.id)}>
                   <span className="stack">
                     <span className="name">{session.title}</span>
-                    <span className="sub">{basename(session.folder)}</span>
+                    <span className="sub">
+                      {basename(session.folder)}
+                      {session.sharedWith ? ` · shared with ${session.sharedWith}` : ""}
+                    </span>
                   </span>
                   <span className="meta">{timeAgo(session.updatedAt)}</span>
                   <button
@@ -198,6 +202,7 @@ function SessionScreen({
   onNew,
   onSettings,
   onState,
+  onView,
 }: {
   state: AppState;
   session: SessionView;
@@ -205,8 +210,10 @@ function SessionScreen({
   onNew: () => void;
   onSettings: () => void;
   onState: (state: AppState) => void;
+  onView: (view: SessionView) => void;
 }) {
   const [draft, setDraft] = useState("");
+  const [shareOpen, setShareOpen] = useState(false);
   // The user message whose Undo is waiting for a yes.
   const [arming, setArming] = useState<number | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -256,6 +263,7 @@ function SessionScreen({
           {basename(session.folder)}
         </button>
         <span className="grow" />
+        <ShareControl session={session} onShare={() => setShareOpen(true)} onView={onView} />
         <button className="btn ghost" onClick={onNew} title="New session in this folder (Ctrl/Cmd+N)">
           <IconPlus /> New
         </button>
@@ -317,6 +325,7 @@ function SessionScreen({
                           ↶ Undo
                         </button>
                       ))}
+                    {item.author && <span className="msg-author">{item.author}</span>}
                     <div className="msg-user">{item.text}</div>
                   </div>
                 );
@@ -356,6 +365,18 @@ function SessionScreen({
           <Todos todos={session.todos} />
 
           {session.approval && <ApprovalCard approval={session.approval} onDecide={decide} />}
+
+          {session.queued.length > 0 && (
+            <div className="queued">
+              Up next from the project:{" "}
+              {session.queued.map((entry, index) => (
+                <span key={index}>
+                  {index > 0 ? " · " : ""}
+                  <strong>{entry.author}</strong>: {entry.text.length > 80 ? `${entry.text.slice(0, 80)}…` : entry.text}
+                </span>
+              ))}
+            </div>
+          )}
 
           <div className="composer">
             <textarea
@@ -406,6 +427,8 @@ function SessionScreen({
           </div>
         </div>
       </div>
+
+      {shareOpen && <ShareDialog session={session} onClose={() => setShareOpen(false)} onShared={onView} />}
     </>
   );
 }
@@ -524,6 +547,8 @@ function App() {
           </div>
         )}
 
+        <Requests state={state} onOpened={open} onState={setState} />
+
         {session ? (
           <SessionScreen
             state={state}
@@ -535,6 +560,10 @@ function App() {
             onNew={() => void startIn(session.folder)}
             onSettings={() => setSettingsOpen(true)}
             onState={setState}
+            onView={(view) => {
+              open(view);
+              void api().getState().then(setState);
+            }}
           />
         ) : (
           <Home

@@ -129,6 +129,7 @@ export default function Sidebar({
   onOpenDM,
 
   onOpenSettings,
+  onOpenCode,
 }: {
   projects: Project[];
   currentProject: Project | null;
@@ -157,6 +158,9 @@ export default function Sidebar({
   onOpenDM: (member: Member) => void;
 
   onOpenSettings: () => void;
+
+  // Shared Teamski Code sessions in this project.
+  onOpenCode?: () => void;
 }) {
   // Which channel's row menu (rename / delete) is open.
   const [channelMenu, setChannelMenu] = useState<
@@ -440,6 +444,22 @@ export default function Sidebar({
       {/* -------------------------------- */}
 
       <div className="border-t border-[var(--border)] p-2">
+        {onOpenCode && currentProject && (
+          <button
+            type="button"
+            onClick={onOpenCode}
+            className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-[var(--text-muted)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text)]"
+          >
+            <span className="flex h-3.5 w-3.5 items-center justify-center font-mono text-[11px] leading-none">
+              {"</>"}
+            </span>
+
+            <span className="text-[12.5px]">
+              Teamski Code
+            </span>
+          </button>
+        )}
+
         <button
           type="button"
           onClick={onOpenSettings}

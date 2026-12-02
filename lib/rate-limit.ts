@@ -182,6 +182,26 @@ export const RULES: Rule[] = [
     message: "Too many requests from your connected AI app. Wait a moment and try again.",
   },
 
+  // Shared Teamski Code: the host's app syncs about
+  // once a second while a session is shared, so it
+  // gets its own bucket; teammates' requests are
+  // typed by hand.
+  {
+    id: "code-sync",
+    path: /^\/api\/code\/(rooms\/[^/]+\/host|devices)$/,
+    limit: 150,
+    windowMs: MINUTE,
+    message: "Teamski Code is syncing too often. It will catch up in a moment.",
+  },
+  {
+    id: "code-messages",
+    methods: ["POST"],
+    path: /^\/api\/code\/rooms\/[^/]+\/messages$/,
+    limit: 30,
+    windowMs: MINUTE,
+    message: "You are sending requests very quickly. Wait a moment.",
+  },
+
   // Everything else in the API. Generous, because
   // the app polls for unread counts and activity.
   {

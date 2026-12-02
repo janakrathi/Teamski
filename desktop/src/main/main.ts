@@ -13,7 +13,7 @@ import {
 import { statSync } from "node:fs";
 import path from "node:path";
 
-import type { Account, AppState, ApprovalDecision, ProviderId, SandboxInfo, SessionView, Settings, UpdateState } from "../shared/types.ts";
+import type { Account, AppState, ApprovalDecision, ProviderId, RemoteMode, SandboxInfo, SessionView, Settings, UpdateState } from "../shared/types.ts";
 import { Session, newSessionData, type ResolvedModel, type SessionData } from "./agent.ts";
 import { HOOKS_TEMPLATE } from "./hooks.ts";
 import { MCP_TEMPLATE, McpHub } from "./mcp.ts";
@@ -21,6 +21,7 @@ import { listModels } from "./models.ts";
 import { sandboxStatus } from "./sandbox.ts";
 import { checkForUpdate, downloadInstaller, runInstaller } from "./update.ts";
 import { presetFor, splitModel } from "./providers.ts";
+import { Rooms, type TeamskiResponse } from "./rooms.ts";
 import { adoptLoginPath } from "./shell.ts";
 import * as store from "./store.ts";
 
@@ -96,7 +97,16 @@ function resolveModel(value: string): ResolvedModel {
 
 const wasRunning = new Map<string, boolean>();
 
+// A session as the Code window shows it: with whether
+// it's shared, and the link's state.
+function viewOf(session: Session): SessionView {
+  return { ...session.view(), shared: rooms.status(session) };
+}
+
 function emit(view: SessionView) {
+  const session = sessions.get(view.id);
+  if (session) view = { ...view, shared: rooms.status(session) };
+
   win?.webContents.send("session", view);
 
   // When a run ends the list (titles, order) changed.
@@ -135,6 +145,10 @@ function makeSession(data: SessionData) {
   );
 
   sessions.set(data.id, session);
+
+  // A shared session keeps in sync while the app runs.
+  if (data.shared) rooms.link(session);
+
   return session;
 }
 
@@ -158,6 +172,7 @@ function state(): AppState {
     sandbox: sandboxInfo,
     account,
     update,
+    requests: rooms.requests,
   };
 }
 
@@ -266,9 +281,44 @@ async function checkAccount() {
       account = next;
       store.setAccount(account);
       pushState();
+      void rooms.checkIn();
     }
   } catch {
     // Offline: keep what we knew.
+  }
+}
+
+// A call to teamski.in as the person signed in to the
+// Workspace tab (its cookies).
+async function teamski(pathname: string, body?: unknown): Promise<TeamskiResponse> {
+  const response = await workspaceSession().fetch(`${WORKSPACE_URL}${pathname}`, {
+    method: body === undefined ? "GET" : "POST",
+    headers: {
+      Accept: "application/json",
+      ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    cache: "no-store",
+  });
+
+  const data = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+  return { ok: response.ok, status: response.status, data: data && typeof data === "object" ? data : {} };
+}
+
+const rooms = new Rooms({
+  request: teamski,
+  signedIn: () => Boolean(account),
+  deviceKey: () => store.deviceKey(),
+  version: app.getVersion(),
+  changed: () => pushState(),
+  refresh: (session) => emit(session.view()),
+});
+
+// Sessions shared when the app last closed pick up
+// where they left off.
+function resumeShared() {
+  for (const summary of store.listSessions()) {
+    if (summary.sharedWith) getSession(summary.id);
   }
 }
 
@@ -546,6 +596,10 @@ function asProvider(value: unknown): ProviderId {
   return value as ProviderId;
 }
 
+function asRemoteMode(value: unknown): RemoteMode {
+  return value === "auto-edit" ? "auto-edit" : "ask";
+}
+
 function registerBridge() {
   handle("state", () => state());
 
@@ -624,16 +678,20 @@ function registerBridge() {
 
     store.rememberFolder(folder);
     const session = makeSession(newSessionData(folder, store.getSettings().model));
-    return session.view();
+    return viewOf(session);
   });
 
   handle("open-session", (id: unknown) => {
     if (typeof id !== "string") return null;
-    return getSession(id)?.view() ?? null;
+    const session = getSession(id);
+    return session ? viewOf(session) : null;
   });
 
-  handle("delete-session", (id: unknown) => {
+  handle("delete-session", async (id: unknown) => {
     if (typeof id === "string") {
+      const session = getSession(id);
+      if (session?.data.shared) await rooms.unshare(session).catch(() => undefined);
+      rooms.forget(id);
       sessions.get(id)?.dispose();
       sessions.delete(id);
       store.deleteSession(id);
@@ -669,7 +727,79 @@ function registerBridge() {
     const session = getSession(id);
     if (!session) return null;
     const result = await session.rewind(itemIndex);
-    return result ? { ...result, view: session.view() } : null;
+    return result ? { ...result, view: viewOf(session) } : null;
+  });
+
+  // ---- Sharing with a Teamski project (rooms.ts) ----
+
+  handle("share-projects", () => rooms.projects());
+
+  handle("share", async (id: unknown, projectId: unknown, remoteMode: unknown) => {
+    if (!account) throw new Error("Sign in to Teamski first.");
+    if (typeof id !== "string" || typeof projectId !== "string") throw new Error("Pick a project.");
+
+    const session = getSession(id);
+    if (!session) throw new Error("That session is gone.");
+
+    const { projects, error } = await rooms.projects();
+    const project = projects.find((entry) => entry.id === projectId);
+    if (!project) throw new Error(error ?? "You can't share with that project.");
+
+    await rooms.share(session, project, asRemoteMode(remoteMode));
+    return viewOf(session);
+  });
+
+  handle("unshare", async (id: unknown) => {
+    if (typeof id !== "string") return null;
+    const session = getSession(id);
+    if (!session) return null;
+    await rooms.unshare(session);
+    return viewOf(session);
+  });
+
+  handle("remote-mode", (id: unknown, mode: unknown) => {
+    if (typeof id !== "string") return null;
+    const session = getSession(id);
+    if (!session) return null;
+    rooms.setRemoteMode(session, asRemoteMode(mode));
+    return viewOf(session);
+  });
+
+  handle("accept-request", async (roomId: unknown) => {
+    if (!account) throw new Error("Sign in to Teamski first.");
+    if (typeof roomId !== "string" || !win) return null;
+
+    const request = rooms.requests.find((entry) => entry.roomId === roomId);
+    if (!request) throw new Error("That request is gone.");
+
+    const result = await dialog.showOpenDialog(win, {
+      title: `Pick the folder for "${request.title}" (${request.projectName})`,
+      buttonLabel: "Start here",
+      properties: ["openDirectory", "createDirectory"],
+    });
+
+    const folder = result.canceled ? null : result.filePaths[0];
+    if (!folder) return null;
+
+    store.rememberFolder(folder);
+    const data = newSessionData(folder, store.getSettings().model);
+    data.title = request.title;
+    const session = makeSession(data);
+
+    try {
+      await rooms.accept(roomId, session);
+    } catch (error) {
+      sessions.delete(data.id);
+      store.deleteSession(data.id);
+      throw error;
+    }
+
+    return viewOf(session);
+  });
+
+  handle("decline-request", async (roomId: unknown) => {
+    if (typeof roomId === "string") await rooms.decline(roomId);
+    return state();
   });
 
   handle("open-config", (which: unknown) => {
@@ -746,7 +876,12 @@ if (!app.requestSingleInstanceLock()) {
     // Load the workspace in the background, so its
     // sign-in is known before anyone opens that tab.
     ensureWorkspace();
-    void checkAccount();
+    void checkAccount().then(() => {
+      // Checking in, and shared sessions, need to know
+      // who is signed in.
+      rooms.start();
+      resumeShared();
+    });
 
     // Look for a newer version now and every six hours.
     setTimeout(() => void lookForUpdate(), 5000);
@@ -758,6 +893,7 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.on("before-quit", () => {
+    rooms.stopAll();
     for (const session of sessions.values()) session.dispose();
     void hub?.close();
   });

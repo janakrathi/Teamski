@@ -65,6 +65,17 @@ export default function PrivacyPage() {
       </p>
 
       <p>
+        <strong>Shared Teamski Code sessions.</strong> Teamski Code (the
+        desktop app) keeps your code on your computer. If you share a
+        session with a project, we store what the project&apos;s members see
+        of it: the conversation, the changes and command output the agent
+        shows, its task list, the folder&apos;s name (not its location), and
+        the requests teammates send it. We also keep your computer&apos;s
+        name and when the app last checked in, so teammates can see it is
+        online. These are visible to members of that project.
+      </p>
+
+      <p>
         <strong>Usage information.</strong> Which AI model answered, how
         many tokens a request used, how long it took, and whose key paid
         for it. This is used to show usage, apply plan limits and estimate

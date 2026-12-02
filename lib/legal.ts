@@ -29,5 +29,5 @@ export const LEGAL = {
   // usually where the business is registered.
   courtsCity: "India",
 
-  lastUpdated: "2 October 2026",
+  lastUpdated: "2 December 2026",
 };

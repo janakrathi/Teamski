@@ -99,7 +99,9 @@ export type TodoItem = {
 };
 
 export type UiItem =
-  | { kind: "user"; text: string }
+  // author: a teammate who sent this from the project
+  // (shared sessions); missing for the person here.
+  | { kind: "user"; text: string; author?: string }
   | { kind: "assistant"; text: string }
   | { kind: "thinking"; text: string }
   | {
@@ -128,6 +130,9 @@ export type Approval = {
   // A command that asked to run outside the sandbox,
   // with the network.
   network?: boolean;
+  // The teammate whose request this is for (shared
+  // sessions).
+  askedBy?: string;
 };
 
 export type ApprovalDecision =
@@ -140,6 +145,35 @@ export type SessionSummary = {
   title: string;
   folder: string;
   updatedAt: number;
+  // Shared with a Teamski project: its name.
+  sharedWith?: string;
+};
+
+// What teammates' requests may do without asking:
+//   ask       - every edit and command asks you
+//   auto-edit - edits go ahead; commands ask you
+// Never more than your own mode allows.
+export type RemoteMode = "ask" | "auto-edit";
+
+// A session shared with a Teamski project.
+export type SharedLink = {
+  roomId: string;
+  projectId: string;
+  projectName: string;
+  remoteMode: RemoteMode;
+  // live: in sync; connecting: reaching teamski.in.
+  status: "live" | "connecting";
+  error?: string;
+};
+
+// A teammate asked to start a shared session on this
+// computer.
+export type CodeRequest = {
+  roomId: string;
+  projectName: string;
+  requestedBy: string;
+  title: string;
+  createdAt: string;
 };
 
 export type SessionView = SessionSummary & {
@@ -151,6 +185,9 @@ export type SessionView = SessionSummary & {
   usage: { input: number; output: number };
   // Indexes of user messages that can be undone back to.
   undoable: number[];
+  shared: SharedLink | null;
+  // Teammates' requests waiting for the current task.
+  queued: { author: string; text: string }[];
 };
 
 export type AppState = {
@@ -166,6 +203,8 @@ export type AppState = {
   account: Account | null;
   // A newer version, when there is one.
   update: UpdateState | null;
+  // Teammates asking to start a session here.
+  requests: CodeRequest[];
 };
 
 export type ModelOption = {
@@ -204,6 +243,15 @@ export type DesktopApi = {
   showView(view: "workspace" | "code"): Promise<void>;
   openExternal(url: string): Promise<void>;
   revealFolder(folder: string): Promise<void>;
+  // Sharing with a Teamski project (main/rooms.ts).
+  shareProjects(): Promise<{ projects: { id: string; name: string }[]; error?: string }>;
+  share(sessionId: string, projectId: string, remoteMode: RemoteMode): Promise<SessionView>;
+  unshare(sessionId: string): Promise<SessionView | null>;
+  setRemoteMode(sessionId: string, mode: RemoteMode): Promise<SessionView | null>;
+  // Pick the folder and start the session a teammate
+  // asked for; null if the person cancelled.
+  acceptRequest(roomId: string): Promise<SessionView | null>;
+  declineRequest(roomId: string): Promise<AppState>;
   onSession(callback: (view: SessionView) => void): () => void;
   onState(callback: (state: AppState) => void): () => void;
 };

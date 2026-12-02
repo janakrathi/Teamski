@@ -57,6 +57,8 @@ import { templateById } from "@/lib/agents/templates";
 import Composer from "@/components/chat/Composer";
 import MessageRow from "@/components/chat/MessageRow";
 import AgentDock from "@/components/agents/AgentDock";
+
+import CodePanel from "@/components/code/CodePanel";
 import NotificationBell from "@/components/notifications/NotificationBell";
 
 const DMView = dynamic(
@@ -262,6 +264,9 @@ export default function Home() {
 
   const [settingsOpen, setSettingsOpen] =
     useState(false);
+
+  // Shared Teamski Code sessions (components/code).
+  const [codeOpen, setCodeOpen] = useState(false);
 
   // Set when the settings were opened to connect
   // a model, so they open on the AI tab.
@@ -1882,6 +1887,7 @@ export default function Home() {
         onOpenDM={then((member: Member) => setActiveMember(member))}
 
         onOpenSettings={then(() => setSettingsOpen(true))}
+        onOpenCode={then(() => setCodeOpen(true))}
       />
     );
   }
@@ -2239,6 +2245,13 @@ export default function Home() {
           }}
         />
       )}
+
+      <CodePanel
+        open={codeOpen}
+        projectId={currentProject?.id ?? null}
+        projectName={currentProject?.name ?? null}
+        onClose={() => setCodeOpen(false)}
+      />
 
       {settingsOpen && (
         <SettingsPanel

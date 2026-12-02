@@ -221,6 +221,10 @@ export function ApprovalCard({
         <span className="what">{approval.title}</span>
       </div>
 
+      {approval.askedBy && (
+        <div className="asked-by">For {approval.askedBy}&apos;s request from your shared project</div>
+      )}
+
       {approval.detail ? (
         approval.detailKind === "diff" ? (
           <div className="tool-body">
@@ -296,7 +300,7 @@ export function Todos({ todos }: { todos: TodoItem[] }) {
 // MENUS
 // ------------------------------------------
 
-function useOutside(onOutside: () => void) {
+export function useOutside(onOutside: () => void) {
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {

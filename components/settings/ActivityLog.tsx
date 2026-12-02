@@ -71,6 +71,12 @@ function describe(entry: Entry) {
       return `connected ${target || "an AI app"} to this project`;
     case "connector.disconnect":
       return "disconnected an AI app from this project";
+    case "code.share":
+      return `shared the Teamski Code session "${target}"`;
+    case "code.request":
+      return `asked to start "${target}" on a teammate's computer`;
+    case "code.close":
+      return `ended the shared Teamski Code session "${target}"`;
     default:
       return `${entry.action}${target ? ` ${target}` : ""}`;
   }

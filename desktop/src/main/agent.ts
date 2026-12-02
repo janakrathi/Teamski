@@ -5,6 +5,7 @@ import type {
   ApprovalDecision,
   PermissionMode,
   ProviderId,
+  RemoteMode,
   SessionView,
   TodoItem,
   UiItem,
@@ -64,7 +65,38 @@ export type SessionData = {
   items: UiItem[];
   todos: TodoItem[];
   usage: { input: number; output: number };
+  // Shared with a Teamski project (main/rooms.ts).
+  // after: the last teammate request picked up.
+  shared?: {
+    roomId: string;
+    projectId: string;
+    projectName: string;
+    remoteMode: RemoteMode;
+    after: number;
+  };
 };
+
+// What the person allowed "for this session". A
+// teammate's request gets its own set, so allowing
+// something for your own work never allows it for
+// requests from others.
+type Grants = {
+  prefixes: Set<string>;
+  servers: Set<string>;
+  edits: boolean;
+  network: boolean;
+};
+
+function newGrants(): Grants {
+  return { prefixes: new Set(), servers: new Set(), edits: false, network: false };
+}
+
+// The stricter of the person's own mode and what they
+// let teammates' requests do. Never full-auto.
+export function remoteModeFor(own: PermissionMode, remote: RemoteMode): PermissionMode {
+  if (own === "ask" || remote === "ask") return "ask";
+  return "auto-edit";
+}
 
 // What one message changed: each file as it was before
 // (null: it didn't exist), keyed by path.
@@ -131,10 +163,12 @@ export class Session {
   private deps: AgentDeps;
   private controller: AbortController | null = null;
   private answer: ((decision: ApprovalDecision) => void) | null = null;
-  private allowedPrefixes = new Set<string>();
-  private allowedServers = new Set<string>();
-  private allowEdits = false;
-  private allowNetwork = false;
+  private ownGrants = newGrants();
+  private remoteGrants = newGrants();
+  // Teammates' requests waiting for the current task.
+  private queue: { text: string; author: string }[] = [];
+  // The teammate whose request is running, if any.
+  private remoteAuthor: string | null = null;
   private readFiles = new Map<string, number>();
   private backgroundIds: string[] = [];
   private emitTimer: ReturnType<typeof setTimeout> | null = null;
@@ -186,7 +220,49 @@ export class Session {
       approval: this.approval,
       usage: this.data.usage,
       undoable: this.checkpoints.map((checkpoint) => checkpoint.itemIndex),
+      // Filled in by the main process, which knows
+      // whether the link to teamski.in is up.
+      shared: null,
+      queued: this.queue.map((entry) => ({ author: entry.author, text: entry.text })),
     };
+  }
+
+  private grants() {
+    return this.remoteAuthor ? this.remoteGrants : this.ownGrants;
+  }
+
+  // A teammate's request from the project. It waits
+  // its turn behind whatever is running.
+  sendRemote(text: string, author: string) {
+    const trimmed = text.trim();
+    if (!trimmed) return;
+
+    this.queue.push({ text: trimmed.slice(0, 8000), author: author.slice(0, 80) || "A teammate" });
+    this.emitNow();
+    this.drain();
+  }
+
+  private drain() {
+    if (this.running) return;
+
+    const next = this.queue.shift();
+    if (next) void this.send(next.text, next.author);
+  }
+
+  // Sharing started, changed or ended (main/rooms.ts).
+  // When it ends, requests still waiting are dropped
+  // and teammates' allowances go with them.
+  setShared(shared: SessionData["shared"] | undefined, note?: string) {
+    this.data.shared = shared;
+
+    if (!shared) {
+      this.queue = [];
+      this.remoteGrants = newGrants();
+    }
+
+    if (note) this.notice(note);
+    this.save();
+    this.emitNow();
   }
 
   private emitNow() {
@@ -445,18 +521,19 @@ export class Session {
   // THE LOOP
   // ----------------------------------------
 
-  async send(text: string) {
+  async send(text: string, author?: string) {
     if (this.running) return;
 
     let trimmed = text.trim();
     if (!trimmed) return;
 
     this.running = true;
+    this.remoteAuthor = author ?? null;
     this.controller = new AbortController();
     const signal = this.controller.signal;
 
     const itemIndex = this.data.items.length;
-    this.data.items.push({ kind: "user", text: trimmed });
+    this.data.items.push(author ? { kind: "user", text: trimmed, author } : { kind: "user", text: trimmed });
 
     if (this.data.title === "New session") {
       this.data.title = trimmed.replace(/\s+/g, " ").slice(0, 70);
@@ -469,9 +546,11 @@ export class Session {
     if (prompted.blocked) {
       this.notice(`A UserPromptSubmit hook stopped this message: ${prompted.reason}`, "error");
       this.running = false;
+      this.remoteAuthor = null;
       this.controller = null;
       this.save();
       this.emitNow();
+      if (this.queue.length) setTimeout(() => this.drain(), 0);
       return;
     }
 
@@ -479,7 +558,12 @@ export class Session {
 
     this.current = { itemIndex, messageIndex: this.data.messages.length, files: {}, bytes: 0, todos: this.data.todos };
     this.checkpoints.push(this.current);
-    this.data.messages.push({ role: "user", content: trimmed });
+    this.data.messages.push({
+      role: "user",
+      content: author
+        ? `[A request from ${author}, a teammate in the shared project. The person whose computer this is approves your changes.]\n${trimmed}`
+        : trimmed,
+    });
 
     this.save();
     this.emitNow();
@@ -623,11 +707,15 @@ export class Session {
       // conversation can still be cut there.
       this.current = null;
       this.running = false;
+      this.remoteAuthor = null;
       this.approval = null;
       this.answer = null;
       this.controller = null;
       this.save();
       this.emitNow();
+
+      // The next teammate's request, if one is waiting.
+      if (this.queue.length) setTimeout(() => this.drain(), 0);
     }
   }
 
@@ -651,30 +739,32 @@ export class Session {
     sandbox: { enabled: boolean; strong: boolean },
     server?: string
   ) {
-    const mode = this.deps.mode();
+    const own = this.deps.mode();
+    const mode = this.remoteAuthor ? remoteModeFor(own, this.data.shared?.remoteMode ?? "ask") : own;
+    const grants = this.grants();
 
     if (kind === "command" && plan.dangerous) return true;
 
     // Leaving the sandbox for the network always asks,
     // unless the person allowed that command already.
     if (kind === "command" && plan.network) {
-      return mode !== "full-auto" && !this.allowedPrefixes.has(`net:${plan.commandPrefix ?? ""}`);
+      return mode !== "full-auto" && !grants.prefixes.has(`net:${plan.commandPrefix ?? ""}`);
     }
 
     if (mode === "full-auto") return false;
 
-    if (kind === "edit") return mode === "ask" && !this.allowEdits;
+    if (kind === "edit") return mode === "ask" && !grants.edits;
 
     if (kind === "command") {
-      if (plan.readOnly || this.allowedPrefixes.has(plan.commandPrefix ?? "")) return false;
+      if (plan.readOnly || grants.prefixes.has(plan.commandPrefix ?? "")) return false;
       // An OS-enforced sandbox makes commands safe to run
       // without asking in auto-edit.
       if (mode === "auto-edit" && plan.sandboxed && sandbox.strong) return false;
       return true;
     }
 
-    if (kind === "network") return mode === "ask" && !this.allowNetwork;
-    if (kind === "mcp") return !this.allowedServers.has(server ?? "");
+    if (kind === "network") return mode === "ask" && !grants.network;
+    if (kind === "mcp") return !grants.servers.has(server ?? "");
 
     return false;
   }
@@ -819,6 +909,7 @@ export class Session {
           detailKind: plan.detailKind ?? "text",
           commandPrefix: kind === "command" && !plan.dangerous ? plan.commandPrefix : isMcp ? server : undefined,
           network: plan.network,
+          ...(this.remoteAuthor ? { askedBy: this.remoteAuthor } : {}),
         },
         signal
       );
@@ -834,11 +925,12 @@ export class Session {
       }
 
       if (decision.kind === "allow-session") {
-        if (kind === "edit") this.allowEdits = true;
-        if (kind === "network") this.allowNetwork = true;
-        if (kind === "mcp") this.allowedServers.add(server);
+        const grants = this.grants();
+        if (kind === "edit") grants.edits = true;
+        if (kind === "network") grants.network = true;
+        if (kind === "mcp") grants.servers.add(server);
         if (kind === "command" && plan.commandPrefix) {
-          this.allowedPrefixes.add(plan.network ? `net:${plan.commandPrefix}` : plan.commandPrefix);
+          grants.prefixes.add(plan.network ? `net:${plan.commandPrefix}` : plan.commandPrefix);
         }
       }
     }
