@@ -76,6 +76,13 @@ export default function PrivacyPage() {
       </p>
 
       <p>
+        <strong>Promo codes.</strong> If you use a partner&apos;s code (for
+        example from a hackathon), we record which code, which project it
+        was applied to and when. We may tell that partner how many people
+        used their code, but not who.
+      </p>
+
+      <p>
         <strong>Usage information.</strong> Which AI model answered, how
         many tokens a request used, how long it took, and whose key paid
         for it. This is used to show usage, apply plan limits and estimate

@@ -116,6 +116,26 @@ export default function PlanSection({
     limit: number;
   } | null>(null);
 
+  // A partner's promo code (lib/promo/codes.ts). A
+  // partner page (e.g. /hackodisha) leaves its code in
+  // this browser so the box is already filled in.
+  const [code, setCode] = useState(() => {
+    try {
+      return typeof window === "undefined"
+        ? ""
+        : (window.localStorage.getItem("teamski.promo") ?? "");
+    } catch {
+      return "";
+    }
+  });
+
+  const [redeeming, setRedeeming] = useState(false);
+
+  const [codeNote, setCodeNote] = useState<{
+    ok: boolean;
+    text: string;
+  } | null>(null);
+
 
   const load = useCallback(async () => {
     try {
@@ -353,6 +373,133 @@ export default function PlanSection({
               : "Active"}
         </span>
       </div>
+
+
+      {/* A PROMO CODE */}
+
+      {projectId &&
+        project?.youOwn &&
+        (plan === "free" || project?.trial) && (
+          <div className="mb-5">
+            <p className="mb-1.5 text-[10px] tracking-[0.12em] text-[var(--text-faint)] uppercase">
+              Have a code?
+            </p>
+
+            <form
+              className="flex gap-2"
+              onSubmit={async (event) => {
+                event.preventDefault();
+                if (!code.trim() || redeeming) return;
+
+                setRedeeming(true);
+                setCodeNote(null);
+
+                try {
+                  const response = await fetch(
+                    "/api/promo/redeem",
+                    {
+                      method: "POST",
+                      headers: {
+                        "Content-Type":
+                          "application/json",
+                      },
+                      body: JSON.stringify({
+                        code,
+                        projectId,
+                      }),
+                    }
+                  );
+
+                  const data = (await response
+                    .json()
+                    .catch(() => ({}))) as {
+                    error?: string;
+                    label?: string;
+                    months?: number;
+                    until?: string;
+                  };
+
+                  if (!response.ok) {
+                    setCodeNote({
+                      ok: false,
+                      text:
+                        data.error ??
+                        "That didn't work. Try again.",
+                    });
+                  } else {
+                    setCodeNote({
+                      ok: true,
+                      text: `${data.label ? `${data.label}: ` : ""}this project is on Team, free until ${
+                        data.until
+                          ? new Date(
+                              data.until
+                            ).toLocaleDateString()
+                          : `${data.months} months from now`
+                      }.`,
+                    });
+
+                    setCode("");
+
+                    try {
+                      window.localStorage.removeItem(
+                        "teamski.promo"
+                      );
+                    } catch {
+                      // Nothing to clean up.
+                    }
+
+                    void load();
+                  }
+                } catch {
+                  setCodeNote({
+                    ok: false,
+                    text: "You seem to be offline.",
+                  });
+                } finally {
+                  setRedeeming(false);
+                }
+              }}
+            >
+              <input
+                value={code}
+                onChange={(event) =>
+                  setCode(event.target.value)
+                }
+                placeholder="e.g. HACKODISHA6"
+                maxLength={40}
+                autoComplete="off"
+                spellCheck={false}
+                className="min-w-0 flex-1 rounded-md border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1.5 font-mono text-[12.5px] text-[var(--text)] uppercase outline-none placeholder:normal-case focus:border-[var(--accent)]"
+              />
+
+              <button
+                type="submit"
+                disabled={!code.trim() || redeeming}
+                className="shrink-0 rounded-md bg-[var(--accent)] px-3 py-1.5 text-[12px] font-medium text-[var(--bg)] transition hover:opacity-90 disabled:opacity-40"
+              >
+                {redeeming ? "Applying…" : "Apply"}
+              </button>
+            </form>
+
+            {codeNote && (
+              <p
+                className={`mt-1.5 text-[11.5px] leading-relaxed ${
+                  codeNote.ok
+                    ? "text-emerald-300"
+                    : "text-rose-300"
+                }`}
+              >
+                {codeNote.text}
+              </p>
+            )}
+
+            <p className="mt-1.5 text-[10.5px] leading-relaxed text-[var(--text-faint)]">
+              A code upgrades this project, for
+              everyone in it. Each person can use a
+              code once.
+            </p>
+          </div>
+        )}
 
 
       {/* WHERE YOU COULD BE */}

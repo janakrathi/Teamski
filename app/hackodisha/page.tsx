@@ -1,0 +1,171 @@
+import type { Metadata } from "next";
+
+import Link from "next/link";
+
+import Backdrop from "@/components/landing/Backdrop";
+
+import Reveal from "@/components/landing/Reveal";
+
+import RememberCode from "@/components/landing/RememberCode";
+
+import {
+  CONTAINER,
+  EYEBROW,
+  H1,
+  H2,
+  PRIMARY,
+  SECONDARY,
+  SITE_THEME,
+  SiteFooter,
+  SiteHeader,
+  at,
+} from "@/components/landing/Site";
+
+export const metadata: Metadata = {
+  title: { absolute: "Teamski × HackOdisha 6.0" },
+  description:
+    "HackOdisha 6.0 participants get Teamski's Team plan free for 6 months, and Qwen 3.8 27B inside Teamski. Set up in five minutes.",
+  alternates: { canonical: "/hackodisha" },
+  robots: { index: false },
+};
+
+
+// ==========================================
+// HACKODISHA 6.0
+// ==========================================
+//
+// The page HackOdisha shares with its participants
+// (MOU, December 2026): the code for 6 months of Team
+// (supabase/migrations/0040, HACKODISHA6, until 31
+// December 2026) and the Groq key step for Qwen 3.8
+// 27B. Visiting it fills the code in Settings → Plan.
+//
+
+const CODE = "HACKODISHA6";
+
+const STEPS = [
+  {
+    title: "Create your team's project",
+    body: "One person signs up and creates a project named after your team. That person is the project's owner.",
+  },
+  {
+    title: `Apply the code ${CODE}`,
+    body: "The owner opens Settings → Plan, types the code under “Have a code?” and presses Apply. The project gets the Team plan free for 6 months.",
+  },
+  {
+    title: "Invite your team",
+    body: "Settings → People. Add teammates by email or @username. Everyone in the project gets the Team plan through it.",
+  },
+  {
+    title: "Turn on Qwen 3.8 27B",
+    body: "Make a free Groq key at console.groq.com/keys (about 2 minutes), paste it in Settings → AI, and pick “Qwen 3.8 27B” under Groq.",
+  },
+];
+
+const RULES = [
+  `Use ${CODE} by 31 December 2026.`,
+  "One code per person, on one project you own. A team needs only one: the owner applies it, and everyone in the project gets Team.",
+  "6 months of Team from the day you apply it. It ends by itself; you're never charged.",
+  "Without a Groq key, teams use Teamski's smaller built-in model, which can be slower at busy times. The free Groq key keeps Qwen 3.8 27B fast.",
+];
+
+
+export default function HackOdishaPage() {
+  return (
+    <main style={SITE_THEME} className="relative isolate min-h-screen shrink-0 overflow-x-clip text-[#ededed]">
+      <Backdrop />
+      <RememberCode code={CODE} />
+
+      <section className="relative isolate flex min-h-[max(560px,86svh)] flex-col overflow-hidden">
+        <SiteHeader />
+
+        <div className={`${CONTAINER} relative flex flex-1 flex-col justify-center pt-10 pb-20`}>
+          <p style={at(0)} className={`t-text-reveal ${EYEBROW}`}>
+            For HackOdisha 6.0 participants
+          </p>
+
+          <h1 style={at(1)} className={`t-text-reveal mt-5 max-w-[820px] ${H1}`}>
+            6 months of Teamski Team,{" "}
+            <span className="text-white/60">free for your team.</span>
+          </h1>
+
+          <p style={at(2)} className="t-text-reveal mt-6 max-w-[560px] text-[16px] leading-[1.6] text-white/60">
+            Your whole team works with the same AI agent in every channel: it
+            remembers your project, and researches, plans and writes while you
+            build. With Qwen 3.8 27B inside Teamski.
+          </p>
+
+          <div style={at(3)} className="t-text-reveal mt-8 inline-flex w-fit items-center gap-3 rounded-xl border border-white/15 bg-black/60 px-5 py-3">
+            <span className="text-[13px] text-white/50">Your code</span>
+            <span className="font-mono text-[22px] tracking-[0.08em] text-white">{CODE}</span>
+          </div>
+
+          <div style={at(4)} className="t-text-reveal mt-8 flex flex-wrap gap-3">
+            <Link href="/login?mode=signup" className={PRIMARY}>
+              Create your team&apos;s project
+            </Link>
+
+            <Link href="#setup" className={SECONDARY}>
+              How to set up
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      <section id="setup" className="scroll-mt-6 lp-section">
+        <div className={`${CONTAINER} py-20 sm:py-28`}>
+          <Reveal>
+            <h2 className={`t-reveal-item ${H2}`}>
+              Set up{" "}
+              <span className="text-white/60">in five minutes.</span>
+            </h2>
+          </Reveal>
+
+          <Reveal clear className="mt-14 grid gap-px overflow-hidden rounded-2xl border border-white/10 bg-white/10 sm:grid-cols-2 lg:grid-cols-4">
+            {STEPS.map((step, index) => (
+              <div key={step.title} style={at(index)} className="t-reveal-card lp-card bg-black p-6">
+                <span className="text-[34px] leading-none font-light tracking-[-0.03em] text-white/25 tabular-nums">
+                  0{index + 1}
+                </span>
+
+                <h3 className="mt-6 text-[16px] font-[450]">{step.title}</h3>
+
+                <p className="mt-2 text-[14.5px] leading-[1.6] text-white/55">{step.body}</p>
+              </div>
+            ))}
+          </Reveal>
+        </div>
+      </section>
+
+      <section className="lp-section">
+        <Reveal className={`${CONTAINER} py-20 sm:py-28`}>
+          <h2 className={`t-reveal-item ${H2}`}>
+            The fine print,{" "}
+            <span className="text-white/60">in plain words.</span>
+          </h2>
+
+          <ul className="mt-8 max-w-[680px] space-y-4">
+            {RULES.map((line, index) => (
+              <li key={line} style={at(index + 1)} className="t-reveal-item flex gap-3 text-[14.5px] leading-[1.6] text-white/60">
+                <span aria-hidden="true" className="shrink-0 text-[var(--accent)]">
+                  ✓
+                </span>
+                <span>{line}</span>
+              </li>
+            ))}
+          </ul>
+
+          <p style={at(RULES.length + 1)} className="t-reveal-item mt-10 text-[14.5px] text-white/55">
+            How to use Teamski during the event:{" "}
+            <Link href="/hackathons" className="text-[#ededed] underline decoration-white/30 underline-offset-4">
+              the hackathon guide
+            </Link>
+            .
+          </p>
+        </Reveal>
+      </section>
+
+      <SiteFooter />
+    </main>
+  );
+}

@@ -42,7 +42,8 @@ export type AuditAction =
   | "connector.disconnect"
   | "code.share"
   | "code.request"
-  | "code.close";
+  | "code.close"
+  | "promo.redeem";
 
 export async function audit(entry: {
   projectId: string;

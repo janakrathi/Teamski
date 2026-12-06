@@ -114,7 +114,7 @@ export const PRESETS: Preset[] = [
       },
       {
         id: "qwen/qwen3.8-27b",
-        label: "Qwen3 27B (reads images)",
+        label: "Qwen 3.8 27B (reads images)",
         contextWindow: 131_072,
       },
     ],
@@ -136,7 +136,7 @@ export const PRESETS: Preset[] = [
       },
       {
         id: "qwen-3.8-27b",
-        label: "Qwen3 27B (reads images)",
+        label: "Qwen 3.8 27B (reads images)",
         contextWindow: 131_072,
       },
     ],

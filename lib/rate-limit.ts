@@ -182,6 +182,17 @@ export const RULES: Rule[] = [
     message: "Too many requests from your connected AI app. Wait a moment and try again.",
   },
 
+  // Promo codes: a person types one a few times at
+  // most; many tries means guessing.
+  {
+    id: "promo",
+    methods: ["POST"],
+    path: /^\/api\/promo\/redeem$/,
+    limit: 10,
+    windowMs: 10 * MINUTE,
+    message: "Too many tries. Wait a few minutes and try the code again.",
+  },
+
   // Shared Teamski Code: the host's app syncs about
   // once a second while a session is shared, so it
   // gets its own bucket; teammates' requests are

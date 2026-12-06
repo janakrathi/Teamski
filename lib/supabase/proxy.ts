@@ -172,6 +172,7 @@ export async function updateSession(
     path === "/terms" ||
     path === "/security" ||
     path === "/hackathons" ||
+    path === "/hackodisha" ||
 
     // The desktop app's download page.
     path === "/download" ||
