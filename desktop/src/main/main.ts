@@ -265,6 +265,7 @@ async function checkAccount() {
     const response = await workspaceSession().fetch(`${WORKSPACE_URL}/api/profile`, {
       headers: { Accept: "application/json" },
       cache: "no-store",
+      credentials: "include",
     });
 
     let next: Account | null = account;
@@ -289,8 +290,11 @@ async function checkAccount() {
 }
 
 // A call to teamski.in as the person signed in to the
-// Workspace tab (its cookies).
-async function teamski(pathname: string, body?: unknown): Promise<TeamskiResponse> {
+// Workspace tab. credentials: "include" sends its
+// cookies and keeps the ones teamski.in sets back: the
+// sign-in is refreshed now and then, and a refresh
+// that isn't kept would sign the next call out.
+async function teamskiOnce(pathname: string, body?: unknown): Promise<TeamskiResponse> {
   const response = await workspaceSession().fetch(`${WORKSPACE_URL}${pathname}`, {
     method: body === undefined ? "GET" : "POST",
     headers: {
@@ -299,10 +303,22 @@ async function teamski(pathname: string, body?: unknown): Promise<TeamskiRespons
     },
     body: body === undefined ? undefined : JSON.stringify(body),
     cache: "no-store",
+    credentials: "include",
   });
 
   const data = (await response.json().catch(() => ({}))) as Record<string, unknown>;
   return { ok: response.ok, status: response.status, data: data && typeof data === "object" ? data : {} };
+}
+
+// Two refreshes at once (this and the Workspace tab)
+// can leave one of them signed out for a moment, so a
+// "signed out" answer is tried once more.
+async function teamski(pathname: string, body?: unknown): Promise<TeamskiResponse> {
+  const first = await teamskiOnce(pathname, body);
+  if (first.status !== 401 || !account) return first;
+
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  return teamskiOnce(pathname, body);
 }
 
 const rooms = new Rooms({

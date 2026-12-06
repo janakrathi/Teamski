@@ -223,3 +223,31 @@ test("what teammates see leaves out the model's reasoning", () => {
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+
+test("signing in after the app started signed out still checks in", async () => {
+  const { Rooms } = await import("./rooms.ts");
+
+  let signedIn = false;
+  const calls: string[] = [];
+
+  const rooms = new Rooms({
+    request: async (pathname) => {
+      calls.push(pathname);
+      return { ok: true, status: 200, data: { deviceId: "d1", requests: [] } };
+    },
+    signedIn: () => signedIn,
+    deviceKey: () => "k".repeat(20),
+    version: "0.0.0",
+    changed: () => {},
+    refresh: () => {},
+  });
+
+  assert.equal(await rooms.checkIn(), null);
+  assert.deepEqual(calls, []);
+
+  signedIn = true;
+
+  assert.equal(await rooms.checkIn(), "d1");
+  assert.deepEqual(calls, ["/api/code/devices"]);
+});

@@ -275,16 +275,16 @@ export class Rooms {
   checkIn(): Promise<string | null> {
     if (this.checking) return this.checking;
 
-    this.checking = (async () => {
-      if (!this.deps.signedIn()) {
-        if (this.requests.length) {
-          this.requests = [];
-          this.deps.changed();
-        }
-        return null;
-      }
-
+    const run = (async () => {
       try {
+        if (!this.deps.signedIn()) {
+          if (this.requests.length) {
+            this.requests = [];
+            this.deps.changed();
+          }
+          return null;
+        }
+
         const response = await this.deps.request("/api/code/devices", {
           deviceKey: this.deps.deviceKey(),
           name: deviceName(),
@@ -318,12 +318,18 @@ export class Rooms {
         return this.deviceId;
       } catch {
         return this.deviceId;
-      } finally {
-        this.checking = null;
       }
     })();
 
-    return this.checking;
+    // Cleared once it has settled - after it's been
+    // stored, even when it finished straight away
+    // (signed out), so the next check-in isn't stuck.
+    this.checking = run;
+    void run.finally(() => {
+      if (this.checking === run) this.checking = null;
+    });
+
+    return run;
   }
 
   // Keep a shared session in sync (on open, and when
