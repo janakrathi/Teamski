@@ -1,3 +1,5 @@
+import { seatRefusal } from "@/lib/payments/seats";
+
 import { canReadImages } from "@/lib/ai/router";
 
 import { framedReading, readImages } from "@/lib/ai/vision";
@@ -293,6 +295,17 @@ export async function POST(request: Request) {
       { error: postRefusal(access) },
       { status: 403 }
     );
+  }
+
+  // A Pro project needs a Pro seat (lib/payments/seats.ts).
+  const noSeat = await seatRefusal(
+    adminClient() as never,
+    projectId,
+    user.id
+  );
+
+  if (noSeat) {
+    return noSeat;
   }
 
   // Approvals the user granted for this turn.
