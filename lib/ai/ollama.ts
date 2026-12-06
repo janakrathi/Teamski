@@ -369,7 +369,7 @@ export function localTraits(model: string): Promise<LocalTraits> {
 
 export const IMAGE_UNSEEN =
   "The user attached an image to this message, but you cannot see images and nothing has read it for you. " +
-  "Do not guess what is in it. Say in one short sentence that you can't read images here, and that adding a free Groq API key in Settings → AI lets Teamski read pictures. " +
+  "Do not guess what is in it. In one or two short sentences, say you can't read images yet, and that adding a free key fixes it: a Gemini key from aistudio.google.com/apikey (best for pictures) or a Groq key from console.groq.com/keys, pasted in Agent settings → AI. " +
   "Then help with whatever the message asks that does not need the image, or ask them to type out what is in it (for an equation, the equation itself).";
 
 

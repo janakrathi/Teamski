@@ -57,8 +57,39 @@ test("the channel's own model answers images when it can read them", async () =>
     assert.equal(canReadImages(model), true, model);
   }
 
+  // Qwen 3.8 on Groq and Cerebras reads images too.
+  for (const model of ["groq/qwen/qwen3.8-27b", "cerebras/qwen-3.8-27b"]) {
+    assert.equal(canReadImages(model), true, model);
+  }
+
   // Unknown or text-only models fall back to the shared vision model.
   for (const model of ["groq/openai/gpt-oss-120b", "qwen3:1.7b", "deepseek/deepseek-chat", "openrouter/meta-llama/llama-3.3-70b-instruct"]) {
     assert.equal(canReadImages(model), false, model);
   }
+});
+
+
+test("pictures nothing can read: known text-only services are told, custom servers still try", async () => {
+  const { knownTextOnly } = await import("../lib/ai/router.ts");
+
+  for (const model of ["groq/openai/gpt-oss-120b", "cerebras/gpt-oss-120b", "deepseek/deepseek-chat", "rotate/keys"]) {
+    assert.equal(knownTextOnly(model), true, model);
+  }
+
+  for (const model of ["groq/qwen/qwen3.8-27b", "google/gemini-3.8-flash", "custom/my-vision-model", "openrouter/some/model", "qwen3:4b"]) {
+    assert.equal(knownTextOnly(model), false, model);
+  }
+});
+
+
+test("a free Gemini key reads pictures first, then Groq", async () => {
+  const { keyReaders, noReaderNote } = await import("../lib/ai/vision.ts");
+
+  assert.deepEqual(keyReaders(["groq", "google"]).map((r) => r.name), ["Gemini", "Qwen on Groq"]);
+  assert.deepEqual(keyReaders(["groq"]).map((r) => r.name), ["Qwen on Groq"]);
+  assert.deepEqual(keyReaders(["anthropic"]), []);
+
+  const note = noReaderNote(1);
+  assert.match(note, /aistudio\.google\.com\/apikey/);
+  assert.match(note, /console\.groq\.com\/keys/);
 });

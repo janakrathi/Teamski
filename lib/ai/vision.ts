@@ -32,10 +32,14 @@ import { streamFor } from "./providers/index.ts";
 // a photo well and solves it badly; this way each does
 // the part it is good at.
 //
-// The reader, in order:
-//   1. Groq's vision model, on the person's own Groq key
-//   2. a vision model on the machine (OLLAMA_VISION_MODEL,
+// The reader, in order - the free keys first:
+//   1. Gemini, on the person's own Gemini key (free from
+//      Google AI Studio, reads pictures well)
+//   2. Groq's vision model, on the person's own Groq key
+//   3. a vision model on the machine (OLLAMA_VISION_MODEL,
 //      or any pulled model Ollama says can see)
+// With none of them, the answer says which free key to
+// add (NO_READER_NOTE).
 //
 
 export const READER_PROMPT = [
@@ -52,6 +56,31 @@ export const READER_PROMPT = [
 // Long enough for a page of questions, short enough to
 // leave the answering model room.
 const MAX_READING = 6000;
+
+
+// The person's own keys that can read a picture, best
+// first. Both are free to get.
+export const KEY_READERS = [
+  { service: "google", model: "google/gemini-3.5-flash-lite", name: "Gemini" },
+  { service: "groq", model: GROQ_VISION_MODEL, name: "Qwen on Groq" },
+] as const;
+
+export function keyReaders(services: string[]) {
+  return KEY_READERS.filter((reader) => services.includes(reader.service));
+}
+
+
+// What the answering model is told when nothing can read
+// the pictures: say so, and name the free keys that fix
+// it, instead of guessing what is in them.
+export function noReaderNote(count: number) {
+  return [
+    `The user attached ${count === 1 ? "an image" : `${count} images`} to this message, but nothing available to them can read images right now.`,
+    "Do not guess what is in it. In one or two short sentences, say you can't read images yet, and that adding a free key fixes it:",
+    "a Gemini key from aistudio.google.com/apikey (best for pictures) or a Groq key from console.groq.com/keys, pasted in Agent settings → AI. Both are free and take about two minutes.",
+    "Then help with whatever the message asks that does not need the image, or ask them to type out what is in it (for an equation, the equation itself).",
+  ].join(" ");
+}
 
 
 export type Reading = {
@@ -139,21 +168,24 @@ export async function readImages(options: {
   admin: SupabaseClient | null;
   images: string[];
   question: string;
-  ownGroq: boolean;
+  // The services the person has their own keys for.
+  ownServices: string[];
   signal?: AbortSignal;
 }): Promise<Reading | null> {
   const messages = readerMessages(options.images, options.question);
 
   const settings = { temperature: 0.1, num_predict: 2000 };
 
-  // 1. Groq, on the person's own key. noFallback: if the
-  //    key can't answer, say so rather than quietly
-  //    handing the picture to a model that can't see.
+  // 1-2. Gemini, then Groq, on the person's own keys.
+  //    noFallback: if a key can't answer (its free limit
+  //    is used up), try the next reader rather than
+  //    quietly handing the picture to a model that can't
+  //    see.
 
-  if (options.ownGroq) {
+  for (const reader of keyReaders(options.ownServices)) {
     try {
       const answered = await streamFor(options.db, options.userId, {
-        model: GROQ_VISION_MODEL,
+        model: reader.model,
         messages,
         think: false,
         options: settings,
@@ -166,14 +198,14 @@ export async function readImages(options: {
       const text = await collect(answered.stream);
 
       if (text) {
-        return { text: text.slice(0, MAX_READING), reader: "Qwen on Groq" };
+        return { text: text.slice(0, MAX_READING), reader: reader.name };
       }
     } catch (cause) {
-      console.warn("[vision] Groq could not read the image:", cause instanceof Error ? cause.message : cause);
+      console.warn(`[vision] ${reader.name} could not read the image:`, cause instanceof Error ? cause.message : cause);
     }
   }
 
-  // 2. A vision model on the machine.
+  // 3. A vision model on the machine.
 
   const local = await localReader();
 

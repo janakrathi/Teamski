@@ -167,10 +167,42 @@ export function canReadImages(qualifiedModel: string) {
     return model.startsWith("gemini");
   }
 
+  // Qwen 3.8 on Groq or Cerebras reads images.
+  if (service === "groq" || service === "cerebras") {
+    return /qwen-?3\.8/.test(model);
+  }
+
   // Through OpenRouter, judge by the model behind it.
   if (service === "openrouter") {
     return /^(anthropic\/claude|openai\/(gpt-4o|gpt-4\.1|gpt-5)|google\/gemini)/.test(model);
   }
 
   return false;
+}
+
+
+// Hosted services whose other models are known to read
+// text only, and the rotation across someone's keys
+// ("rotate/keys"): a picture sent to them fails. Unlike
+// a custom or self-hosted server, which might see.
+
+const TEXT_ONLY_SERVICES = new Set([
+  "groq",
+  "cerebras",
+  "nvidia",
+  "deepseek",
+  "mistral",
+  "together",
+  "xai",
+  "rotate",
+]);
+
+export function knownTextOnly(qualifiedModel: string) {
+  const slash = qualifiedModel.indexOf("/");
+
+  if (slash === -1 || canReadImages(qualifiedModel)) {
+    return false;
+  }
+
+  return TEXT_ONLY_SERVICES.has(qualifiedModel.slice(0, slash));
 }

@@ -1,8 +1,8 @@
 import { seatRefusal } from "@/lib/payments/seats";
 
-import { canReadImages } from "@/lib/ai/router";
+import { canReadImages, knownTextOnly } from "@/lib/ai/router";
 
-import { framedReading, readImages } from "@/lib/ai/vision";
+import { framedReading, noReaderNote, readImages } from "@/lib/ai/vision";
 
 import {
   isLocal,
@@ -539,11 +539,11 @@ export async function POST(request: Request) {
     !canReadImages(chosenModel) &&
     !(isLocal(chosenModel) && (await localTraits(chosenModel)).vision);
 
-  const ownGroq = cannotSee
-    ? (await credentialsFor(db, user.id)).some(
-        (entry) => entry.service === "groq"
-      )
-    : false;
+  // Which of the person's own keys could read them
+  // (Gemini, Groq).
+  const ownServices = cannotSee
+    ? (await credentialsFor(db, user.id)).map((entry) => entry.service)
+    : [];
 
   const model = chosenModel;
 
@@ -823,22 +823,21 @@ export async function POST(request: Request) {
           admin: adminClient(),
           images: attachmentImages,
           question: latestUserMessage,
-          ownGroq,
+          ownServices,
           signal: request.signal,
         });
 
         const count = attachmentImages.length;
 
-        // Nothing could read them. The machine's own model
-        // would fail on a picture, so it is told one was
-        // there instead; a hosted model gets the pictures
-        // as before, in case it can see after all.
+        // Nothing could read them. The machine's own model,
+        // and the known text-only services, would fail on a
+        // picture, so the answer says which free key to add
+        // instead. A custom or self-hosted server gets the
+        // pictures as before, in case it can see after all.
         const note = reading
           ? framedReading(reading, count)
-          : answersLocally
-            ? `The user attached ${count === 1 ? "an image" : `${count} images`} to this message, but nothing available can read images right now. ` +
-              "Do not guess what is in it. Say in one short sentence that you can't read images here, and that adding a free Groq API key in Settings → AI (or a vision model on the server) lets Teamski read pictures. " +
-              "Then help with whatever the message asks that does not need the image, or ask them to type out what is in it (for an equation, the equation itself)."
+          : answersLocally || knownTextOnly(chosenModel)
+            ? noReaderNote(count)
             : null;
 
         if (reading) {
