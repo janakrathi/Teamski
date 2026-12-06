@@ -2,6 +2,8 @@ import { can } from "@/lib/plans";
 
 import { sealSecret } from "@/lib/crypto/secrets";
 
+import { seatRefusal } from "@/lib/payments/seats";
+
 import { cleanRequest, isOnline } from "@/lib/code/shared";
 
 import { admin, fail, loadRoom, namesFor, roleIn, signedIn } from "@/lib/code/server";
@@ -42,6 +44,10 @@ export async function POST(request: Request, context: RouteContext) {
   }
 
   if (room.status !== "live") return fail("This session isn't shared any more.", 409);
+
+  // A Pro project needs a Pro seat (lib/payments/seats.ts).
+  const noSeat = await seatRefusal(service, room.project_id, user.id);
+  if (noSeat) return noSeat;
 
   if (!isOnline(room.last_seen_at)) {
     return fail("The computer running this session is offline. Try again when it's back.", 409);

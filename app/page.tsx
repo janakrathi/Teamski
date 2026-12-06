@@ -59,6 +59,8 @@ import MessageRow from "@/components/chat/MessageRow";
 import AgentDock from "@/components/agents/AgentDock";
 
 import CodePanel from "@/components/code/CodePanel";
+
+import SeatGate from "@/components/plans/SeatGate";
 import NotificationBell from "@/components/notifications/NotificationBell";
 
 const DMView = dynamic(
@@ -2245,6 +2247,11 @@ export default function Home() {
           }}
         />
       )}
+
+      <SeatGate
+        projectId={currentProject?.id ?? null}
+        projectName={currentProject?.name ?? null}
+      />
 
       <CodePanel
         open={codeOpen}

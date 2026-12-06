@@ -70,8 +70,8 @@ export default function McpSection({
 
   const [allowed, setAllowed] = useState(true);
   const [customAllowed, setCustomAllowed] = useState(false);
-  const [requiredPlan, setRequiredPlan] = useState("Team");
-  const [customPlan, setCustomPlan] = useState("Team");
+  const [requiredPlan, setRequiredPlan] = useState("Pro");
+  const [customPlan, setCustomPlan] = useState("Pro");
 
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -111,8 +111,8 @@ export default function McpSection({
         setServers(data.servers ?? []);
         setAllowed(data.allowed !== false);
         setCustomAllowed(Boolean(data.customAllowed));
-        setRequiredPlan(data.requiredPlan ?? "Team");
-        setCustomPlan(data.customPlan ?? "Team");
+        setRequiredPlan(data.requiredPlan ?? "Pro");
+        setCustomPlan(data.customPlan ?? "Pro");
 
         if (data.needsMigration) {
           setError(

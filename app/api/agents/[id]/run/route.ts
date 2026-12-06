@@ -1,3 +1,7 @@
+import { adminClient } from "@/lib/supabase/admin";
+
+import { seatRefusal } from "@/lib/payments/seats";
+
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { channelAccess, postRefusal } from "@/lib/plans";
@@ -103,6 +107,17 @@ export async function POST(
       { error: postRefusal(access) },
       { status: 403 }
     );
+  }
+
+  // A Pro project needs a Pro seat (lib/payments/seats.ts).
+  const noSeat = await seatRefusal(
+    adminClient() as never,
+    agent.project_id,
+    user.id
+  );
+
+  if (noSeat) {
+    return noSeat;
   }
 
 

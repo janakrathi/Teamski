@@ -12,7 +12,10 @@ import {
   planOf,
   startOfDay,
   projectPlan,
+  TRIAL_DAYS,
 } from "@/lib/plans";
+
+import { seatOf } from "@/lib/payments/seats";
 
 export const dynamic = "force-dynamic";
 
@@ -57,10 +60,22 @@ export async function GET(request: Request) {
     youOwn: boolean;
     renews: string | null;
 
-    // On the free launch trial (Team, never charged), so
+    // On the old 2-month launch trial (never charged), so
     // the UI says "free trial ends" not "renews".
     trial: boolean;
+
+    // A Pro project (everyone posting needs Pro), and
+    // whether it's still on the old per-project plan.
+    pro: boolean;
+    legacy: boolean;
   } | null = null;
+
+  const service = adminClient();
+
+  // Your Pro seat (Pro is per person).
+  const seat = service
+    ? await seatOf(service as never, user.id)
+    : { active: false, provider: null, until: null, trialUsed: false };
 
   if (projectId) {
     const { data: membership } = await db
@@ -106,8 +121,12 @@ export async function GET(request: Request) {
         youOwn: membership.role === "owner",
         renews: info.currentPeriodEnd,
         trial:
+          info.legacy &&
           info.plan === "team" &&
           info.provider === "promo",
+
+        pro: info.pro,
+        legacy: info.legacy,
       };
     }
   }
@@ -163,6 +182,25 @@ export async function GET(request: Request) {
     },
 
     selfHosted: SELF_HOSTED,
+
+    seat: {
+      active: seat.active,
+      // "razorpay" (paid), "trial", "promo" or null
+      provider: seat.provider,
+      until: seat.until,
+      trialUsed: seat.trialUsed,
+      trialDays: TRIAL_DAYS,
+    },
+
+    // In a Pro project without Pro: their trial starts
+    // the first time they post (willStartTrial), or it
+    // has ended and they must buy Pro or leave.
+    gate:
+      project && project.pro && !project.legacy && !seat.active
+        ? seat.trialUsed
+          ? { needsSeat: true, isOwner: project.youOwn }
+          : { willStartTrial: true }
+        : null,
 
     offers: OFFERS.map((offer) => ({
       ...offer,

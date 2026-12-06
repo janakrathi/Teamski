@@ -22,7 +22,7 @@ import {
 export const metadata: Metadata = {
   title: { absolute: "Teamski × HackOdisha 6.0" },
   description:
-    "HackOdisha 6.0 participants get Teamski's Team plan free for 6 months, and Qwen 3.8 27B inside Teamski. Set up in five minutes.",
+    "HackOdisha 6.0 participants get Teamski Pro free for 6 months, and Qwen 3.8 27B inside Teamski. Set up in five minutes.",
   alternates: { canonical: "/hackodisha" },
   robots: { index: false },
 };
@@ -34,7 +34,7 @@ export const metadata: Metadata = {
 //
 // The page HackOdisha shares with its participants
 // (MOU, December 2026): how to use their code for 6
-// months of Team (migration 0040, until 31 December
+// months of Pro (migration 0040, until 31 December
 // 2026) and the Groq key step for Qwen 3.8 27B. The
 // code itself is never on this page or in this
 // repository: HackOdisha sends it to participants.
@@ -47,11 +47,11 @@ const STEPS = [
   },
   {
     title: "Apply your HackOdisha code",
-    body: "Your code is in HackOdisha's participant email and Discord. The owner opens Agent settings → Plan, types it under “Have a code?” and presses Apply. The project gets the Team plan free for 6 months.",
+    body: "Your code is in HackOdisha's participant email and Discord. Open Agent settings → Plan, type it under “Have a code?” and press Apply. You get Pro free for 6 months, and the project you own becomes a Pro project.",
   },
   {
     title: "Invite your team",
-    body: "Settings → People. Add teammates by email or @username. Everyone in the project gets the Team plan through it.",
+    body: "Settings → People. Add teammates by email or @username. Each teammate applies the same code in their own Settings → Plan, so everyone on the team has Pro.",
   },
   {
     title: "Turn on Qwen 3.8 27B",
@@ -61,8 +61,8 @@ const STEPS = [
 
 const RULES = [
   "Use your code by 31 December 2026. Keep it within HackOdisha: it's for participants only.",
-  "One code per person, on one project you own. A team needs only one: the owner applies it, and everyone in the project gets Team.",
-  "6 months of Team from the day you apply it. It ends by itself; you're never charged.",
+  "Everyone on the team applies the code once, in their own account. Pro is per person, and everyone working in a Pro project needs it.",
+  "6 months of Pro from the day you apply it. It ends by itself; you're never charged.",
   "Without a Groq key, teams use Teamski's smaller built-in model, which can be slower at busy times. The free Groq key keeps Qwen 3.8 27B fast.",
 ];
 
@@ -81,7 +81,7 @@ export default function HackOdishaPage() {
           </p>
 
           <h1 style={at(1)} className={`t-text-reveal mt-5 max-w-[820px] ${H1}`}>
-            6 months of Teamski Team,{" "}
+            6 months of Teamski Pro,{" "}
             <span className="text-white/60">free for your team.</span>
           </h1>
 

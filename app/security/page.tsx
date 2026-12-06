@@ -142,7 +142,7 @@ export default function SecurityPage() {
           did, step by step, visible in the project.
         </li>
         <li>
-          <strong>A spend report</strong> on the Team plan: who used the
+          <strong>A spend report</strong> on the Pro plan: who used the
           project&apos;s shared key, and roughly what it cost.
         </li>
         <li>
@@ -163,7 +163,7 @@ export default function SecurityPage() {
           image generation.
         </li>
         <li>
-          <strong>Connected apps, on Team:</strong> Notion, Linear, Jira &amp;
+          <strong>Connected apps, on Pro:</strong> Notion, Linear, Jira &amp;
           Confluence, Asana, Sentry, Stripe, Canva, Hugging Face and DeepWiki,
           through each app&apos;s official MCP server - plus any other MCP
           server by its address. Agents can use whatever the app&apos;s server
@@ -171,7 +171,7 @@ export default function SecurityPage() {
         </li>
         <li>
           <strong>AI models:</strong> the built-in models on every plan, a
-          free Google Gemini key on any plan, and on Team your own or a shared
+          free Google Gemini key on any plan, and on Pro your own or a shared
           key for Anthropic (Claude), OpenAI, xAI (Grok), Groq, Cerebras,
           NVIDIA, DeepSeek, Mistral, OpenRouter, Together AI, or a model server
           you run yourself.

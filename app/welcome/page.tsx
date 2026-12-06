@@ -112,7 +112,7 @@ const STRUCTURED_DATA = {
         { "@type": "Offer", name: "Free", price: "0", priceCurrency: "INR" },
         {
           "@type": "Offer",
-          name: "Team",
+          name: "Pro (per person, monthly)",
           price: String(TEAM_PRICE_INR.INR.base),
           priceCurrency: "INR",
         },
@@ -160,7 +160,7 @@ const FEATURES = [
   },
   {
     title: "Pick the model",
-    body: "Built-in AI on every plan, running on our own server. Add a free Groq or Gemini key on any plan for GPT-OSS 120B and faster answers, or on Team bring Claude, ChatGPT or Grok and share one key with the project.",
+    body: "Built-in AI on every plan, running on our own server. Add a free Groq or Gemini key on any plan for GPT-OSS 120B and faster answers, or on Pro bring Claude, ChatGPT or Grok and share one key with the project.",
   },
 ];
 
@@ -247,8 +247,8 @@ export default function Welcome() {
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--accent)] opacity-60" />
               <span className="relative inline-flex h-2 w-2 rounded-full bg-[var(--accent)]" />
             </span>
-            Launch offer —{" "}
-            <span className="text-[#e08a6a]">Team free for 2 months</span>
+            Pro —{" "}
+            <span className="text-[#e08a6a]">7-day free trial</span>
           </span>
 
           <h1
@@ -279,8 +279,8 @@ export default function Welcome() {
           </div>
 
           <p style={at(4)} className="t-text-reveal mt-5 text-[12.5px] text-white/40">
-            Free plan with unlimited people — and every new project
-            gets Team free for its first 2 months.
+            Free plan with unlimited people. Pro starts with a 7-day
+            free trial.
           </p>
         </div>
       </section>
@@ -499,7 +499,7 @@ export default function Welcome() {
                 <span className="block text-[13.5px]">Any other app</span>
 
                 <span className="block text-[12px] text-white/40">
-                  Add any MCP server by its address on Team
+                  Add any MCP server by its address on Pro
                 </span>
               </span>
             </li>
@@ -619,10 +619,10 @@ export default function Welcome() {
             </h2>
 
             <p style={at(1)} className="t-reveal-item max-w-[640px] text-[15px] leading-[1.65] text-white/60">
-              Free to start, with your whole team. Team upgrades the whole
-              project — one plan, everyone included.{" "}
+              Free to start, with your whole team. Pro is per person: create
+              Pro projects, and everyone working in one has Pro.{" "}
               <span className="text-[#ededed]">
-                Right now, every new project gets Team free for 2 months.
+                Try Pro free for 7 days.
               </span>
             </p>
           </Reveal>
@@ -837,7 +837,7 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "What does it connect to?",
-    a: "On every plan: web search, project files, Google Sheets, GitHub and image generation. On Team: Notion, Linear, Jira & Confluence, Asana, Sentry, Stripe, Canva, Hugging Face and any other MCP server - plus your own keys for Claude, OpenAI, Gemini, Grok and more.",
+    a: "On every plan: web search, project files, Google Sheets, GitHub and image generation. On Pro: Notion, Linear, Jira & Confluence, Asana, Sentry, Stripe, Canva, Hugging Face and any other MCP server - plus your own keys for Claude, OpenAI, Gemini, Grok and more.",
   },
   {
     q: "Is there a desktop app?",
@@ -853,6 +853,6 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "How good is the free AI, really?",
-    a: `Built in, Teamski runs a small open model (Qwen3) on its own server - private, ${DAILY_MESSAGES.free} messages per person per day, best for quick questions. For real work, paste a free Groq, Cerebras or Gemini key (about two minutes, no card) and you get GPT-OSS 120B or Gemini on your own daily limit, on any plan. Team raises the built-in allowance to ${DAILY_MESSAGES.team} a day and adds your own Claude, GPT or Grok key.`,
+    a: `Built in, Teamski runs a small open model (Qwen3) on its own server - private, ${DAILY_MESSAGES.free} messages per person per day, best for quick questions. For real work, paste a free Groq, Cerebras or Gemini key (about two minutes, no card) and you get GPT-OSS 120B or Gemini on your own daily limit, on any plan. Pro raises the built-in allowance to ${DAILY_MESSAGES.team} a day and adds your own Claude, GPT or Grok key.`,
   },
 ];

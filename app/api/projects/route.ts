@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 
 import { adminClient } from "@/lib/supabase/admin";
 
-import { startTrial } from "@/lib/payments/subscription";
+import { seatOf, setProProject } from "@/lib/payments/seats";
 
 import { SELF_HOSTED } from "@/lib/plans";
 
@@ -180,16 +180,15 @@ export async function POST(request: Request) {
       );
     }
 
-    // Launch promo: the new project starts on Team free
-    // for two months, then lapses to Free on its own.
-    // Best effort - a project with no trial row just runs
-    // on Free, so this never fails creation.
-    // A self-hosted copy has everything already.
+    // Someone with Pro makes Pro projects (lib/payments/
+    // seats.ts). Best effort: a project left on Free can
+    // be switched to Pro in Settings → Plan.
     if (admin && !SELF_HOSTED) {
-      await startTrial(admin, {
-        projectId: project.id,
-        ownerId: user.id,
-      });
+      const seat = await seatOf(admin as never, user.id);
+
+      if (seat.active) {
+        await setProProject(admin as never, project.id, true);
+      }
     }
 
     return Response.json({

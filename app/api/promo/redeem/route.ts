@@ -6,11 +6,12 @@ import { adminClient } from "@/lib/supabase/admin";
 
 import { audit } from "@/lib/audit";
 
-import { INCLUDED_MEMBERS, can, roleInProject } from "@/lib/plans";
+import { can, roleInProject } from "@/lib/plans";
+
+import { seatOf, setProProject } from "@/lib/payments/seats";
 
 import {
   codeProblem,
-  isPaidAndActive,
   normalizeCode,
   promoPeriodEnd,
   type CodeRow,
@@ -21,12 +22,14 @@ import {
 // REDEEMING A PROMO CODE
 // ==========================================
 //
-// POST { code, projectId }: the project's owner turns
-// a code (XXXX-XXXX-XXXX-XXXX) into the Team plan, free
-// for the code's months. One redemption per code per
-// account and per project, under the code's cap and
-// end date. A project already paying keeps its paid
-// plan. See lib/promo/codes.ts and migration 0040.
+// POST { code, projectId? }: a code (XXXX-XXXX-XXXX-
+// XXXX) gives the person Pro for the code's months
+// (their own seat - Pro is per person). If they own
+// the project they're in, it becomes a Pro project.
+// One redemption per code per account, under the
+// code's cap and end date. A code never shortens Pro
+// they already have. See lib/promo/codes.ts and
+// migrations 0040-0041.
 //
 
 const uuidRegex =
@@ -55,16 +58,8 @@ export async function POST(request: Request) {
   };
 
   const code = normalizeCode(body.code);
-  const projectId = typeof body.projectId === "string" ? body.projectId : "";
 
   if (!code) return fail("Type the code exactly as it was given to you.", 400);
-  if (!uuidRegex.test(projectId)) return fail("Open the project you want to upgrade first.", 400);
-
-  const role = await roleInProject(db as unknown as SupabaseClient, projectId, user.id);
-
-  if (!can(role, "manage_billing")) {
-    return fail("Only the project's owner can use a code on it.", 403);
-  }
 
   const admin = adminClient() as unknown as SupabaseClient | null;
 
@@ -88,35 +83,25 @@ export async function POST(request: Request) {
 
   const promo = row as CodeRow;
 
-  // Once per account, once per project.
+  // Once per account.
   const { data: used } = await admin
     .from("promo_redemptions")
-    .select("user_id, project_id")
+    .select("id")
     .eq("code", code)
-    .or(`user_id.eq.${user.id},project_id.eq.${projectId}`)
+    .eq("user_id", user.id)
     .limit(1);
 
   if (used && used.length) {
-    const first = used[0] as { user_id: string };
-    return fail(
-      first.user_id === user.id
-        ? "You've already used this code. Each person can use it once."
-        : "This project already got this code's offer.",
-      409
-    );
+    return fail("You've already used this code. Each person can use it once.", 409);
   }
 
-  const { data: existing } = await admin
-    .from("project_subscriptions")
-    .select("provider, current_period_end")
-    .eq("project_id", projectId)
-    .maybeSingle();
+  // The project they're in, if they own it, becomes a
+  // Pro project.
+  const projectId = typeof body.projectId === "string" && uuidRegex.test(body.projectId) ? body.projectId : null;
 
-  const sub = existing as { provider: string | null; current_period_end: string | null } | null;
-
-  if (isPaidAndActive(sub)) {
-    return fail("This project is already on the paid Team plan, so it doesn't need a code.", 409);
-  }
+  const ownsProject = projectId
+    ? can(await roleInProject(db as unknown as SupabaseClient, projectId, user.id), "manage_billing")
+    : false;
 
   // Take a place under the cap, atomically.
   const { data: claimed, error: claimError } = await admin.rpc("claim_promo_slot", { p_code: code });
@@ -126,58 +111,71 @@ export async function POST(request: Request) {
 
   const release = () => admin.rpc("release_promo_slot", { p_code: code }).then(undefined, () => undefined);
 
-  const periodEnd = promoPeriodEnd(sub?.current_period_end, promo.months);
+  const seat = await seatOf(admin, user.id);
+  const periodEnd = promoPeriodEnd(seat.active ? seat.until : null, promo.months);
 
   const { error: redeemError } = await admin.from("promo_redemptions").insert({
     code,
     user_id: user.id,
-    project_id: projectId,
+    project_id: ownsProject ? projectId : null,
     period_end: periodEnd,
   } as never);
 
   if (redeemError) {
     await release();
-    // Two clicks at once: the unique keys stop the
-    // second one.
     return fail(
-      redeemError.code === "23505" ? "This code was already used here." : redeemError.message,
+      redeemError.code === "23505" ? "You've already used this code." : redeemError.message,
       redeemError.code === "23505" ? 409 : 500
     );
   }
 
-  const { error: planError } = await admin.from("project_subscriptions").upsert(
+  // The person's Pro seat. A paid seat keeps its order
+  // id; the trial counts as used.
+  const { data: existing } = await admin
+    .from("subscriptions")
+    .select("provider, provider_subscription_id, trial_started_at")
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  const before = existing as { provider: string | null; provider_subscription_id: string | null; trial_started_at: string | null } | null;
+
+  const { error: seatError } = await admin.from("subscriptions").upsert(
     {
-      project_id: projectId,
-      owner_id: user.id,
+      user_id: user.id,
       plan: "team",
+      provider: before?.provider === "razorpay" && seat.active ? "razorpay" : "promo",
+      provider_subscription_id: before?.provider_subscription_id ?? null,
       current_period_end: periodEnd,
-      provider: "promo",
-      included_members: INCLUDED_MEMBERS,
-      extra_members: 0,
+      trial_started_at: before?.trial_started_at ?? new Date().toISOString(),
       reminder_sent_at: null,
       updated_at: new Date().toISOString(),
     } as never,
-    { onConflict: "project_id" }
+    { onConflict: "user_id" }
   );
 
-  if (planError) {
+  if (seatError) {
     await admin.from("promo_redemptions").delete().eq("code", code).eq("user_id", user.id);
     await release();
     return fail("Couldn't apply the code. Nothing was used up; try again.", 500);
   }
 
-  await audit({
-    projectId,
-    actorId: user.id,
-    action: "promo.redeem",
-    target: code,
-    details: { months: promo.months, until: periodEnd },
-  });
+  if (ownsProject && projectId) {
+    await setProProject(admin, projectId, true);
+
+    await audit({
+      projectId,
+      actorId: user.id,
+      action: "promo.redeem",
+      target: promo.label || code,
+      details: { months: promo.months, until: periodEnd },
+    });
+  }
 
   return Response.json({
     ok: true,
     label: promo.label,
     months: promo.months,
     until: periodEnd,
+    projectNowPro: Boolean(ownsProject),
   });
 }

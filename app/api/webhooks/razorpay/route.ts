@@ -9,6 +9,8 @@ import {
 
 import { activateTeam } from "@/lib/payments/subscription";
 
+import { activateSeat } from "@/lib/payments/seats";
+
 export const dynamic = "force-dynamic";
 
 
@@ -97,6 +99,26 @@ export async function POST(request: Request) {
     }
   }
 
+  // A month of someone's Pro (per-person Pro).
+  if (orderId && notes?.kind === "seat" && notes.userId) {
+    const seatAdmin = adminClient();
+
+    if (!seatAdmin) {
+      return new Response("no service role", { status: 500 });
+    }
+
+    const seat = await activateSeat(seatAdmin, {
+      userId: notes.userId,
+      orderId,
+      currency: notes.shownCurrency,
+    });
+
+    return seat.ok
+      ? new Response("ok", { status: 200 })
+      : new Response(seat.error, { status: 500 });
+  }
+
+  // An order from before Pro, for a project's Team plan.
   const projectId = notes?.projectId ?? "";
   const ownerId = notes?.ownerId ?? "";
 

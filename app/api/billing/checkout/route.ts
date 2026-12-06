@@ -1,14 +1,9 @@
 import { createClient } from "@/lib/supabase/server";
 
-import { adminClient } from "@/lib/supabase/admin";
-
 import {
   DEFAULT_CURRENCY,
   asCurrency,
-  can,
-  TEAM_MAX_MEMBERS,
   teamMonthlyPriceINR,
-  type ProjectRole,
   SELF_HOSTED,
 } from "@/lib/plans";
 
@@ -25,13 +20,11 @@ export const dynamic = "force-dynamic";
 // START A CHECKOUT
 // ==========================================
 //
-// Creates a Razorpay order for a project's Team plan
-// and hands the browser what it needs to open the
-// checkout. It never grants the plan - that happens
-// only once the payment is confirmed (verify) or the
-// webhook arrives. The amount is decided here, from
-// the project's own member count, so the browser
-// cannot set its own price.
+// Creates a Razorpay order for a month of the
+// signed-in person's Pro and hands the browser what it
+// needs to open the checkout. It never grants Pro -
+// that happens only once the payment is confirmed
+// (verify) or the webhook arrives.
 //
 
 export async function POST(request: Request) {
@@ -69,66 +62,12 @@ export async function POST(request: Request) {
   const body = (await request
     .json()
     .catch(() => ({}))) as {
-    projectId?: string;
     currency?: string;
   };
 
-  const projectId = (body.projectId ?? "").trim();
-
-  if (!projectId) {
-    return Response.json(
-      { error: "Which project are you upgrading?" },
-      { status: 400 }
-    );
-  }
-
-  // Only the owner may pay for a project - it is
-  // their bill. Read their own membership, so RLS
-  // keeps it honest.
-  const { data: membership } = await db
-    .from("project_members")
-    .select("role")
-    .eq("project_id", projectId)
-    .eq("user_id", user.id)
-    .maybeSingle();
-
-  const role =
-    (membership?.role as ProjectRole | undefined) ??
-    null;
-
-  if (!can(role, "manage_billing")) {
-    return Response.json(
-      {
-        error:
-          "Only the project owner can upgrade it.",
-      },
-      { status: 403 }
-    );
-  }
-
-  const admin = adminClient() ?? db;
-
-  // The price follows the project's size. Counted
-  // here, not sent by the browser.
-  const { count } = await admin
-    .from("project_members")
-    .select("*", { count: "exact", head: true })
-    .eq("project_id", projectId);
-
-  const members = count ?? 1;
-
-  // Team is for up to five people; a bigger team is
-  // Enterprise, arranged by talking to us.
-  if (members > TEAM_MAX_MEMBERS) {
-    return Response.json(
-      {
-        error: `Team is for up to ${TEAM_MAX_MEMBERS} people, and this project has ${members}. For a bigger team, contact us about Enterprise.`,
-        enterprise: true,
-      },
-      { status: 400 }
-    );
-  }
-
+  // Pro is per person: this buys a month of the
+  // signed-in person's own Pro (lib/payments/seats.ts).
+  // The price is decided here, never by the browser.
   const currency =
     asCurrency(body.currency ?? DEFAULT_CURRENCY) ??
     DEFAULT_CURRENCY;
@@ -137,11 +76,10 @@ export async function POST(request: Request) {
 
   const result = await createOrder({
     amountPaise: rupees * 100,
-    receipt: `team_${projectId.slice(0, 8)}_${Date.now()}`,
+    receipt: `pro_${user.id.slice(0, 8)}_${Date.now()}`,
     notes: {
-      projectId,
-      ownerId: user.id,
-      members: String(members),
+      kind: "seat",
+      userId: user.id,
       shownCurrency: currency,
     },
   });
@@ -161,6 +99,5 @@ export async function POST(request: Request) {
     amount: result.order.amount,
     currency: result.order.currency,
     keyId: razorpayKeyId(),
-    members,
   });
 }

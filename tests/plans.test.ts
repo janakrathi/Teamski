@@ -128,10 +128,10 @@ test("every plan gets both of the machine's own models", () => {
 });
 
 
-test("Team gets more messages than Free", () => {
+test("Pro gets more messages than Free", () => {
   assert.ok(DAILY_MESSAGES.free < DAILY_MESSAGES.team);
 
-  assert.match(new DailyLimitError("free").message, /Team/);
+  assert.match(new DailyLimitError("free").message, /Pro/);
 
   // On the top plan there is no higher one to
   // point at.
@@ -230,26 +230,27 @@ test("a free Gemini key works on every plan; other keys need Team", () => {
 });
 
 
-test("Team is one price for the project, for up to five people", () => {
-  assert.equal(teamMonthlyPrice("INR"), 1550);
+test("Pro is one price per person", () => {
+  assert.equal(teamMonthlyPrice("INR"), 369);
+  // Still written on the old per-project rows.
   assert.equal(TEAM_MAX_MEMBERS, 5);
 });
 
 
 test("dollar pricing is its own numbers, not a rupee conversion", () => {
-  assert.equal(teamMonthlyPrice("USD"), 55);
-  assert.equal(teamMonthlyPrice("INR"), 1550);
-  assert.equal(formatMoney("USD", 55), "$55");
+  assert.equal(teamMonthlyPrice("USD"), 13);
+  assert.equal(teamMonthlyPrice("INR"), 369);
+  assert.equal(formatMoney("USD", 13), "$13");
   assert.equal(formatMoney("INR", 1550), "₹1,550");
 });
 
 
 test("a foreign price is charged as a rupee amount", () => {
   // INR is charged as shown.
-  assert.equal(teamMonthlyPriceINR("INR"), 1550);
+  assert.equal(teamMonthlyPriceINR("INR"), 369);
 
   // A dollar price is charged as its rupee amount.
-  assert.equal(teamMonthlyPriceINR("USD"), 4629);
+  assert.equal(teamMonthlyPriceINR("USD"), 1094);
 });
 
 

@@ -11,6 +11,8 @@ import {
 
 import { activateTeam } from "@/lib/payments/subscription";
 
+import { activateSeat } from "@/lib/payments/seats";
+
 export const dynamic = "force-dynamic";
 
 
@@ -85,6 +87,36 @@ export async function POST(request: Request) {
 
   const order = await getOrder(orderId);
 
+  // A month of someone's Pro (since per-person Pro).
+  if (order?.notes?.kind === "seat") {
+    if (order.notes.userId !== user.id) {
+      return Response.json(
+        { error: "This payment was not started by you." },
+        { status: 403 }
+      );
+    }
+
+    const seatAdmin = adminClient();
+
+    if (!seatAdmin) {
+      return Response.json(
+        { error: "The server cannot record the plan right now." },
+        { status: 500 }
+      );
+    }
+
+    const seat = await activateSeat(seatAdmin, {
+      userId: user.id,
+      orderId,
+      currency: order.notes.shownCurrency,
+    });
+
+    return seat.ok
+      ? Response.json({ ok: true, plan: "team" })
+      : Response.json({ error: seat.error }, { status: 500 });
+  }
+
+  // An order from before Pro, for a project's Team plan.
   const projectId = order?.notes?.projectId ?? "";
   const ownerId = order?.notes?.ownerId ?? "";
 

@@ -42,7 +42,6 @@ export const metadata: Metadata = {
 // app does today; numbers come from lib/plans.ts.
 //
 
-const TRIAL_MONTHS = Math.round(TRIAL_DAYS / 30);
 
 const CHANNELS = [
   {
@@ -155,8 +154,8 @@ export default function HackathonsPage() {
           {[
             ["Free for every team", "Unlimited teammates, no card."],
             [
-              `Team plan free for ${TRIAL_MONTHS} months`,
-              `Every new project gets it - ${DAILY_MESSAGES.team} AI messages per person per day, and connected apps.`,
+              `Pro free for ${TRIAL_DAYS} days`,
+              `Everyone gets a ${TRIAL_DAYS}-day Pro trial - ${DAILY_MESSAGES.team} AI messages per person per day, and connected apps.`,
             ],
             ["Nothing to install", "Works in the browser, on any laptop or phone."],
           ].map(([title, body], index) => (

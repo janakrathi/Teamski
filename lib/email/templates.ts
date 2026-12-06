@@ -239,24 +239,14 @@ export function renewalReminderEmail(options: {
     : `“${project}” — ${trial ? "trial" : "Team"} ${when}`;
 
   const lead = lapsed
-    ? `The ${thing} for “${project}” ended on ${options.renewsOn}, and the project is back on Free. ${
-        trial ? "Upgrade" : "Renew"
-      } to restore Team for everyone in it.`
-    : `The ${thing} for “${project}” ${when}, on ${options.renewsOn}. ${
-        trial ? "Upgrade" : "Renew"
-      } before then to keep the faster AI, higher daily limits, shared keys and scheduled agents for the whole project.`;
+    ? `The ${thing} for “${project}” ended on ${options.renewsOn}. Teamski's paid plan is now Pro, per person: “${project}” is a Pro project, so everyone who works in it needs Pro. Anyone who hasn't had Pro gets a free trial first.`
+    : `The ${thing} for “${project}” ${when}, on ${options.renewsOn}. After that, Teamski's paid plan is Pro, per person: “${project}” becomes a Pro project, and everyone who works in it needs Pro. You can also switch it to Free in Settings → Plan.`;
 
-  const priceLine = `${options.price} / month, for up to ${options.includedMembers} people.`;
+  const priceLine = `Pro is ${options.price} per person / month.`;
 
-  const footer = `You’re getting this because you own “${project}” on Teamski. Only the project owner is billed. If you’d rather stay on Free, you can ignore this — nothing will be charged.`;
+  const footer = `You’re getting this because you own “${project}” on Teamski. Nothing is charged unless you buy Pro.`;
 
-  const buttonLabel = lapsed
-    ? trial
-      ? "Upgrade to Team"
-      : "Restore Team"
-    : trial
-      ? "Upgrade to Team"
-      : "Renew Team";
+  const buttonLabel = "Get Pro";
 
   const url = `${options.site}/`;
 
@@ -293,6 +283,71 @@ export function renewalReminderEmail(options: {
 
 
 // ------------------------------------------
+// YOUR PRO ENDING
+// ------------------------------------------
+//
+// A person's own Pro (lib/payments/seats.ts) ending in
+// a few days: their trial, a code's free months, or a
+// paid month.
+
+export function seatReminderEmail(options: {
+  to: string;
+  site: string;
+  // e.g. "₹369"
+  price: string;
+  // e.g. "16 Oct 2026"
+  endsOn: string;
+  daysLeft: number;
+  // "trial" | "promo" | "razorpay"
+  kind: string;
+}): Email {
+  const lapsed = options.daysLeft <= 0;
+
+  const when = lapsed
+    ? "has ended"
+    : options.daysLeft === 1
+      ? "ends tomorrow"
+      : `ends in ${options.daysLeft} days`;
+
+  const what =
+    options.kind === "trial"
+      ? "Your Pro free trial"
+      : options.kind === "promo"
+        ? "Your free Pro"
+        : "Your Pro";
+
+  const subject = `${what} ${when}`;
+
+  const lead = lapsed
+    ? `${what} ended on ${options.endsOn}. In Pro projects, you'll be asked to buy Pro or leave. Free projects keep working as they are.`
+    : `${what} ${when}, on ${options.endsOn}. ${
+        options.kind === "razorpay" ? "Add another month" : "Buy Pro"
+      } to keep working in Pro projects, with the faster AI, higher daily limits, your own keys and connected apps.`;
+
+  const priceLine = `Pro is ${options.price} per person / month.`;
+
+  const footer = "You’re getting this because you have Pro on Teamski. If you’d rather stay on Free, ignore this: nothing will be charged.";
+
+  const buttonLabel = options.kind === "razorpay" ? "Renew Pro" : "Get Pro";
+  const url = `${options.site}/`;
+
+  return {
+    to: options.to,
+    subject,
+
+    html: layout({
+      heading: escapeHtml(subject),
+      body: [lead, priceLine].map((line) => `<p style="margin:0 0 10px">${escapeHtml(line)}</p>`).join(""),
+      button: { label: buttonLabel, url },
+      footer: escapeHtml(footer),
+    }),
+
+    text: [subject, "", lead, priceLine, "", `${buttonLabel}: ${url}`, "", footer].join("\n"),
+  };
+}
+
+
+// ------------------------------------------
 // COMING-BACK NUDGE
 // ------------------------------------------
 //
@@ -323,7 +378,7 @@ export function winbackEmail(options: {
   const lead = [
     greeting,
     "You started an account on Teamski and then it went quiet - so here's the two-line version of what it's for.",
-    "Teamski is one AI teammate the whole group shares: it sits in your channels, remembers the project, and does the work alongside everyone. Point it at a group assignment, a hackathon build, product research, a launch plan - anything you'd normally split across a dozen chats. It's free to start, and a project you make now gets two months of the full plan on us.",
+    "Teamski is one AI teammate the whole group shares: it sits in your channels, remembers the project, and does the work alongside everyone. Point it at a group assignment, a hackathon build, product research, a launch plan - anything you'd normally split across a dozen chats. It's free to start, and Pro comes with a 7-day free trial.",
     "Open it, make a project, drop in your first message. That's the whole setup.",
   ];
 

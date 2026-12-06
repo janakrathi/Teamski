@@ -1,3 +1,7 @@
+import { adminClient } from "@/lib/supabase/admin";
+
+import { seatRefusal } from "@/lib/payments/seats";
+
 import { forgetMessage } from "@/lib/ai/memory";
 
 import { createClient } from "@/lib/supabase/server";
@@ -493,6 +497,17 @@ export async function POST(
         { error: postRefusal(access) },
         { status: 403 }
       );
+    }
+
+    // A Pro project needs a Pro seat.
+    const noSeat = await seatRefusal(
+      adminClient() as never,
+      projectId,
+      user.id
+    );
+
+    if (noSeat) {
+      return noSeat;
     }
 
     // ------------------------------------------

@@ -90,7 +90,7 @@ export default function ProjectKeys({
   const [allowed, setAllowed] = useState(true);
 
   const [requiredPlan, setRequiredPlan] =
-    useState("Team");
+    useState("Pro");
 
 
   const load = useCallback(async () => {
@@ -118,7 +118,7 @@ export default function ProjectKeys({
 
       setAllowed(data.allowed !== false);
 
-      setRequiredPlan(data.requiredPlan ?? "Team");
+      setRequiredPlan(data.requiredPlan ?? "Pro");
 
       const spend = await fetch(
         `/api/projects/${projectId}/spend`,
@@ -129,7 +129,7 @@ export default function ProjectKeys({
 
       setReportPlan(
         spend.locked
-          ? (spend.requiredPlan ?? "Team")
+          ? (spend.requiredPlan ?? "Pro")
           : null
       );
       setTotal(spend.projectTotalLabel ?? "");

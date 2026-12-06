@@ -76,7 +76,7 @@ function describe(entry: Entry) {
     case "code.request":
       return `asked to start "${target}" on a teammate's computer`;
     case "promo.redeem":
-      return `used the code ${target} (${Number(details.months ?? 0)} months of Team free)`;
+      return `used a ${target} code (${Number(details.months ?? 0)} months of Pro free) and made this a Pro project`;
     case "code.close":
       return `ended the shared Teamski Code session "${target}"`;
     default:

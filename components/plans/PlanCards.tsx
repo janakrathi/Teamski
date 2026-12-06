@@ -8,7 +8,7 @@ import EnterpriseCard from "@/components/plans/EnterpriseCard";
 
 import {
   DEFAULT_CURRENCY,
-  INCLUDED_MEMBERS,
+  TRIAL_DAYS,
   OFFERS,
   PLAN_LABELS,
   TEAM_PRICE,
@@ -105,8 +105,8 @@ export function planPrice(plan: string, currency: Currency) {
 
   return {
     big: formatMoney(currency, TEAM_PRICE[currency].base),
-    per: `per month · up to ${INCLUDED_MEMBERS} people`,
-    note: "More than 5 people? See Enterprise.",
+    per: "per person / month",
+    note: `${TRIAL_DAYS}-day free trial. Everyone working in a Pro project needs Pro.`,
     charge,
   };
 }
