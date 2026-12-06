@@ -75,3 +75,10 @@ test("a project already paying keeps its paid plan", () => {
   assert.equal(isPaidAndActive({ provider: "promo", current_period_end: "2027-01-01T00:00:00Z" }, now), false);
   assert.equal(isPaidAndActive(null, now), false);
 });
+
+
+test("random codes are read with or without dashes", () => {
+  assert.equal(normalizeCode("K7QM-2XRP-9WDH-4TNB"), "K7QM2XRP9WDH4TNB");
+  assert.equal(normalizeCode("k7qm 2xrp 9wdh 4tnb"), "K7QM2XRP9WDH4TNB");
+  assert.equal(normalizeCode("K7QM2XRP9WDH4TNB"), "K7QM2XRP9WDH4TNB");
+});

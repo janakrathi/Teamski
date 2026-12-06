@@ -116,18 +116,8 @@ export default function PlanSection({
     limit: number;
   } | null>(null);
 
-  // A partner's promo code (lib/promo/codes.ts). A
-  // partner page (e.g. /hackodisha) leaves its code in
-  // this browser so the box is already filled in.
-  const [code, setCode] = useState(() => {
-    try {
-      return typeof window === "undefined"
-        ? ""
-        : (window.localStorage.getItem("teamski.promo") ?? "");
-    } catch {
-      return "";
-    }
-  });
+  // A partner's promo code (lib/promo/codes.ts).
+  const [code, setCode] = useState("");
 
   const [redeeming, setRedeeming] = useState(false);
 
@@ -440,14 +430,6 @@ export default function PlanSection({
 
                     setCode("");
 
-                    try {
-                      window.localStorage.removeItem(
-                        "teamski.promo"
-                      );
-                    } catch {
-                      // Nothing to clean up.
-                    }
-
                     void load();
                   }
                 } catch {
@@ -465,11 +447,11 @@ export default function PlanSection({
                 onChange={(event) =>
                   setCode(event.target.value)
                 }
-                placeholder="e.g. HACKODISHA6"
+                placeholder="XXXX-XXXX-XXXX-XXXX"
                 maxLength={40}
                 autoComplete="off"
                 spellCheck={false}
-                className="min-w-0 flex-1 rounded-md border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1.5 font-mono text-[12.5px] text-[var(--text)] uppercase outline-none placeholder:normal-case focus:border-[var(--accent)]"
+                className="min-w-0 flex-1 rounded-md border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1.5 font-mono text-[12.5px] text-[var(--text)] uppercase outline-none focus:border-[var(--accent)]"
               />
 
               <button

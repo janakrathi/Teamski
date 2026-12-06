@@ -8,9 +8,9 @@
 // tested (tests/promo.test.ts).
 //
 
-// "hackodisha 6", "HackOdisha-6" and "HACKODISHA6"
-// are the same code: what people type at a kickoff
-// varies.
+// Codes look like K7QM-2XRP-9WDH-4TNB. "k7qm 2xrp…",
+// "K7QM-2XRP-…" and "K7QM2XRP…" are the same code:
+// what people type varies. Stored without dashes.
 export function normalizeCode(input: unknown): string | null {
   if (typeof input !== "string") return null;
 

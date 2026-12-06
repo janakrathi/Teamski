@@ -22,7 +22,7 @@ import {
 // ==========================================
 //
 // POST { code, projectId }: the project's owner turns
-// a code (e.g. HACKODISHA6) into the Team plan, free
+// a code (XXXX-XXXX-XXXX-XXXX) into the Team plan, free
 // for the code's months. One redemption per code per
 // account and per project, under the code's cap and
 // end date. A project already paying keeps its paid

@@ -3,9 +3,9 @@
 -- ==========================================
 --
 -- Codes that give a project the Team plan free for a
--- while, for partners such as hackathons. The first
--- one is HACKODISHA6: 6 months of Team for HackOdisha
--- 6.0 participants, until 31 December 2026.
+-- while, for partners such as hackathons (e.g. 6
+-- months of Team for HackOdisha 6.0 participants,
+-- until 31 December 2026).
 --
 -- Rules (enforced by the API and these constraints):
 --   - one redemption per code per account
@@ -110,11 +110,13 @@ grant all privileges on public.promo_codes to service_role;
 grant all privileges on public.promo_redemptions to service_role;
 
 
--- HackOdisha 6.0: 6 months of Team, until the end of
--- 31 December 2026 (India time), for up to 3,000
--- projects.
-insert into public.promo_codes (code, partner, label, months, max_redemptions, expires_at)
-values ('HACKODISHA6', 'hackodisha', 'HackOdisha 6.0', 6, 3000, '2026-12-31 23:59:59+05:30')
-on conflict (code) do nothing;
+-- Codes themselves are added privately in the SQL
+-- editor, never here: this repository is public, and a
+-- code anyone can read isn't a code. Store them in
+-- capitals without dashes (people may type either).
+--
+-- An early version created HACKODISHA6; it is
+-- switched off.
+update public.promo_codes set active = false where code = 'HACKODISHA6';
 
 notify pgrst, 'reload schema';

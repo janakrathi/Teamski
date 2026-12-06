@@ -6,8 +6,6 @@ import Backdrop from "@/components/landing/Backdrop";
 
 import Reveal from "@/components/landing/Reveal";
 
-import RememberCode from "@/components/landing/RememberCode";
-
 import {
   CONTAINER,
   EYEBROW,
@@ -35,13 +33,12 @@ export const metadata: Metadata = {
 // ==========================================
 //
 // The page HackOdisha shares with its participants
-// (MOU, December 2026): the code for 6 months of Team
-// (supabase/migrations/0040, HACKODISHA6, until 31
-// December 2026) and the Groq key step for Qwen 3.8
-// 27B. Visiting it fills the code in Settings → Plan.
+// (MOU, December 2026): how to use their code for 6
+// months of Team (migration 0040, until 31 December
+// 2026) and the Groq key step for Qwen 3.8 27B. The
+// code itself is never on this page or in this
+// repository: HackOdisha sends it to participants.
 //
-
-const CODE = "HACKODISHA6";
 
 const STEPS = [
   {
@@ -49,8 +46,8 @@ const STEPS = [
     body: "One person signs up and creates a project named after your team. That person is the project's owner.",
   },
   {
-    title: `Apply the code ${CODE}`,
-    body: "The owner opens Settings → Plan, types the code under “Have a code?” and presses Apply. The project gets the Team plan free for 6 months.",
+    title: "Apply your HackOdisha code",
+    body: "Your code is in HackOdisha's participant email and Discord. The owner opens Agent settings → Plan, types it under “Have a code?” and presses Apply. The project gets the Team plan free for 6 months.",
   },
   {
     title: "Invite your team",
@@ -63,7 +60,7 @@ const STEPS = [
 ];
 
 const RULES = [
-  `Use ${CODE} by 31 December 2026.`,
+  "Use your code by 31 December 2026. Keep it within HackOdisha: it's for participants only.",
   "One code per person, on one project you own. A team needs only one: the owner applies it, and everyone in the project gets Team.",
   "6 months of Team from the day you apply it. It ends by itself; you're never charged.",
   "Without a Groq key, teams use Teamski's smaller built-in model, which can be slower at busy times. The free Groq key keeps Qwen 3.8 27B fast.",
@@ -74,7 +71,6 @@ export default function HackOdishaPage() {
   return (
     <main style={SITE_THEME} className="relative isolate min-h-screen shrink-0 overflow-x-clip text-[#ededed]">
       <Backdrop />
-      <RememberCode code={CODE} />
 
       <section className="relative isolate flex min-h-[max(560px,86svh)] flex-col overflow-hidden">
         <SiteHeader />
@@ -96,8 +92,9 @@ export default function HackOdishaPage() {
           </p>
 
           <div style={at(3)} className="t-text-reveal mt-8 inline-flex w-fit items-center gap-3 rounded-xl border border-white/15 bg-black/60 px-5 py-3">
-            <span className="text-[13px] text-white/50">Your code</span>
-            <span className="font-mono text-[22px] tracking-[0.08em] text-white">{CODE}</span>
+            <span className="text-[13px] text-white/55">
+              Your code is in HackOdisha&apos;s participant email and Discord.
+            </span>
           </div>
 
           <div style={at(4)} className="t-text-reveal mt-8 flex flex-wrap gap-3">
