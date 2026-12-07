@@ -73,7 +73,10 @@ export default async function AdminPage() {
     );
   }
 
-  const { summary: s, plans, connections } = await load(db);
+  const [{ summary: s, plans, connections }, promos] = await Promise.all([
+    load(db),
+    loadPromos(db),
+  ]);
 
   const percent = (part: number, whole: number) =>
     whole === 0 ? "–" : `${Math.round((part / whole) * 100)}%`;
@@ -138,6 +141,26 @@ export default async function AdminPage() {
                 : ""
             }`}
           />
+        </Tiles>
+      </Section>
+
+
+      <Section title="Promo codes">
+        <Tiles>
+          <Tile
+            label="People who used a code"
+            value={promos.people}
+            note={`${promos.thisWeek} this week · ${promos.today} today`}
+          />
+
+          {promos.codes.map((code) => (
+            <Tile
+              key={code.name}
+              label={code.name}
+              value={code.used}
+              note={`of ${code.max} · ${code.months} months of Pro${code.live ? "" : " · switched off"}`}
+            />
+          ))}
         </Tiles>
       </Section>
 
@@ -235,6 +258,71 @@ export default async function AdminPage() {
       </Section>
     </Shell>
   );
+}
+
+
+// ==========================================
+// PROMO CODES
+// ==========================================
+//
+// How many people have used a code (HackOdisha's and
+// any later partner's), counted from the redemptions
+// themselves. Each code is shown by its partner and
+// label, never the code: the page should not become
+// a place it can be copied from.
+//
+
+async function loadPromos(db: SupabaseClient) {
+  const now = Date.now();
+  const weekAgo = new Date(now - 7 * 86_400_000).toISOString();
+
+  // Midnight in India.
+  const india = new Date(now + 330 * 60_000);
+  india.setUTCHours(0, 0, 0, 0);
+  const today = new Date(india.getTime() - 330 * 60_000).toISOString();
+
+  const count = async (since?: string) => {
+    let query = db.from("promo_redemptions").select("user_id", { count: "exact", head: true });
+    if (since) query = query.gte("redeemed_at", since);
+    const { count: n } = await query;
+    return n ?? 0;
+  };
+
+  const [people, thisWeek, todayCount, codes] = await Promise.all([
+    count(),
+    count(weekAgo),
+    count(today),
+    db
+      .from("promo_codes")
+      .select("partner, label, months, max_redemptions, redeemed_count, active, expires_at, created_at")
+      .order("created_at", { ascending: false })
+      .limit(7),
+  ]);
+
+  type Row = {
+    partner: string;
+    label: string;
+    months: number;
+    max_redemptions: number;
+    redeemed_count: number;
+    active: boolean;
+    expires_at: string | null;
+  };
+
+  return {
+    // One redemption per person per code, so for one
+    // code this is the number of people.
+    people,
+    thisWeek,
+    today: todayCount,
+    codes: ((codes.data ?? []) as Row[]).map((row) => ({
+      name: [row.partner, row.label].filter(Boolean).join(" · ") || "A code",
+      used: row.redeemed_count,
+      max: row.max_redemptions,
+      months: row.months,
+      live: row.active && (!row.expires_at || new Date(row.expires_at).getTime() > now),
+    })),
+  };
 }
 
 

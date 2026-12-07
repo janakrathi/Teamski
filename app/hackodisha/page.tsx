@@ -35,9 +35,11 @@ export const metadata: Metadata = {
 // The page HackOdisha shares with its participants
 // (MOU, December 2026): how to use their code for 6
 // months of Pro (migration 0040, until 31 December
-// 2026) and the Groq key step for Qwen 3.8 27B. The
-// code itself is never on this page or in this
-// repository: HackOdisha sends it to participants.
+// 2026), with Qwen built in (run on Teamski's own
+// server) and an optional free Groq or Gemini key for
+// bigger models. The code itself is never on this page
+// or in this repository: HackOdisha sends it to
+// participants.
 //
 
 const STEPS = [
@@ -51,11 +53,11 @@ const STEPS = [
   },
   {
     title: "Invite your team",
-    body: "Settings → People. Add teammates by email or @username. Each teammate applies the same code in their own Settings → Plan, so everyone on the team has Pro.",
+    body: "Agent settings → People. Add teammates by email or @username. Each teammate applies the same code in their own Agent settings → Plan, so everyone on the team has Pro.",
   },
   {
-    title: "Turn on Qwen 3.8 27B",
-    body: "Make a free Groq key at console.groq.com/keys (about 2 minutes), paste it in Settings → AI, and pick “Qwen 3.8 27B” under Groq.",
+    title: "Even better models (optional)",
+    body: "Get a free key from console.groq.com/keys or aistudio.google.com/apikey (about 2 minutes) and paste it in Agent settings → AI. A Gemini key also reads pictures.",
   },
 ];
 
@@ -63,7 +65,7 @@ const RULES = [
   "Use your code by 31 December 2026. Keep it within HackOdisha: it's for participants only.",
   "Everyone on the team applies the code once, in their own account. Pro is per person, and everyone working in a Pro project needs it.",
   "6 months of Pro from the day you apply it. It ends by itself; you're never charged.",
-  "Without a Groq key, teams use Teamski's smaller built-in model, which can be slower at busy times. The free Groq key keeps Qwen 3.8 27B fast.",
+  "Qwen is built into Teamski, no key needed. It can be slower at busy times; a free Groq or Gemini key gives you faster, bigger models on your own free limit.",
 ];
 
 
