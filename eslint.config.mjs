@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // The desktop app is its own package.
     "desktop/**",
+    // Files the agent writes for people's projects on the server.
+    "agent-files/**",
   ]),
 ]);
 
