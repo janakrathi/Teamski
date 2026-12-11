@@ -98,6 +98,32 @@ export {
 //
 
 
+// The machine's other models people can pick, besides
+// the default: OLLAMA_EXTRA_MODELS, comma-separated,
+// each "id" or "id=Label" (no commas in a label) - e.g.
+//   OLLAMA_EXTRA_MODELS="qwen3.8:27b=Qwen 3.8 27B (slower · reads images)"
+// Only list models that are pulled on the Ollama server.
+
+export function extraLocalModels(
+  value = process.env.OLLAMA_EXTRA_MODELS ?? "qwen3:4b",
+  defaultModel = DEFAULT_MODEL
+): ModelInfo[] {
+  const seen = new Set([defaultModel]);
+
+  return value
+    .split(",")
+    .map((entry) => {
+      const [id, ...label] = entry.split("=");
+      return { id: id.trim(), label: label.join("=").trim() };
+    })
+    .filter(({ id }) => id && !id.includes("/") && !seen.has(id) && seen.add(id))
+    .map(({ id, label }) => ({
+      id,
+      label: label || `${id} (local)`,
+      contextWindow: NUM_CTX,
+    }));
+}
+
 export const LOCAL_MODELS: ModelInfo[] = [
   {
     id: DEFAULT_MODEL,
@@ -108,11 +134,7 @@ export const LOCAL_MODELS: ModelInfo[] = [
     // rather than what the model could hold.
     contextWindow: NUM_CTX,
   },
-  {
-    id: "qwen3:4b",
-    label: "qwen3:4b (local)",
-    contextWindow: NUM_CTX,
-  },
+  ...extraLocalModels(),
 ];
 
 
