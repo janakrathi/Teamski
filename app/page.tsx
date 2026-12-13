@@ -58,6 +58,8 @@ import Composer from "@/components/chat/Composer";
 import MessageRow from "@/components/chat/MessageRow";
 import AgentDock from "@/components/agents/AgentDock";
 
+import ConnectAiBar from "@/components/agents/ConnectAiBar";
+
 import CodePanel from "@/components/code/CodePanel";
 
 import SeatGate from "@/components/plans/SeatGate";
@@ -2165,6 +2167,10 @@ export default function Home() {
             </div>
           </div>
 
+
+          {/* Copy a prompt that connects their own AI app
+              to Teamski. */}
+          <ConnectAiBar hidden={!currentProject || myRole === "viewer"} />
 
           <AgentDock
             projectId={currentProject?.id ?? null}
