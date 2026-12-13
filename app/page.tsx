@@ -2379,8 +2379,9 @@ export default function Home() {
         />
       )}
 
-      {/* An established user on the shared AI key is
-          offered their own free Groq key, once. */}
+      {/* On their first message, someone with no free key
+          of their own is offered a Gemini or Groq key,
+          once: the built-in models are slow. */}
       <ConnectGroq
         enabled={projectsLoaded && projects.length > 0}
       />

@@ -300,12 +300,16 @@ export function useChat(options: {
       // Images are made only on the person's own
       // Cloudflare key, so asking for one is the cue to
       // offer it (the popup checks whether it is there).
-      if (
-        typeof window !== "undefined" &&
-        wantsImage(text)
-      ) {
+      // Any other message may be the cue to suggest a
+      // free key of their own (ConnectGroq.tsx), so the
+      // two popups never open together.
+      if (typeof window !== "undefined") {
         window.dispatchEvent(
-          new Event("teamski:image-wanted")
+          new Event(
+            wantsImage(text)
+              ? "teamski:image-wanted"
+              : "teamski:message-sent"
+          )
         );
       }
 
